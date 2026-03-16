@@ -1,0 +1,32 @@
+﻿{
+    "sceneName": "04_Gamehub",
+    "saveLabel": "04_Gamehub - 00:29:41",
+    "totalPlaytimeSeconds": 1781,
+    "realWorldUnixSeconds": 1773422559,
+    "playerName": "CharlieB",
+    "selectedCharacterIndex": 0,
+    "hasSelectedCharacterIndex": true,
+    "selectedCharacterPrefabName": "MC@Avatar",
+    "objectivePayloadJson": "{\"profileKey\":\"default\",\"context\":0,\"currentIndex\":3,\"battleKeys\":[],\"battleValues\":[],\"contextKeys\":[\"default|Hub\",\"default|Chapter1\"],\"contextCurrentIndex\":[3,14],\"ctxOwner\":[],\"ctxKey\":[],\"ctxVal\":[]}",
+    "rewardPayloadJson": "{\"unlockedRewards\":[\"CH1_COMPLETE\",\"CompleteAssessment1\"],\"pendingRewards\":[]}",
+    "assessmentScorePayloadJson": "{\"entries\":[{\"key\":\"CH1_ASSESS\",\"bestScore\":6,\"totalQuestions\":19}]}",
+    "currentRoute": 1,
+    "hasCurrentRoute": true,
+    "player": {
+        "px": 0.37975937128067019,
+        "py": -2.8685011863708498,
+        "pz": 21.149702072143556,
+        "rx": 0.0,
+        "ry": 301.6566467285156,
+        "rz": 0.0
+    },
+    "host": {
+        "px": 0.0,
+        "py": 0.0,
+        "pz": 0.0,
+        "rx": 0.0,
+        "ry": 0.0,
+        "rz": 0.0
+    },
+    "objects": []
+}

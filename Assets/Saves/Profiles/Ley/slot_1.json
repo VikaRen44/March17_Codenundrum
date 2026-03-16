@@ -1,0 +1,32 @@
+﻿{
+    "sceneName": "07_Ending",
+    "saveLabel": "07_Ending - 00:22:39",
+    "totalPlaytimeSeconds": 1359,
+    "realWorldUnixSeconds": 1773372772,
+    "playerName": "Ley",
+    "selectedCharacterIndex": 1,
+    "hasSelectedCharacterIndex": false,
+    "selectedCharacterPrefabName": "",
+    "objectivePayloadJson": "{\"profileKey\":\"default\",\"context\":0,\"currentIndex\":3,\"battleKeys\":[],\"battleValues\":[],\"contextKeys\":[\"default|Hub\",\"default|Chapter1\"],\"contextCurrentIndex\":[3,14],\"ctxOwner\":[],\"ctxKey\":[],\"ctxVal\":[]}",
+    "rewardPayloadJson": "{\"unlockedRewards\":[\"CH1_COMPLETE\",\"CompleteAssessment1\"],\"pendingRewards\":[]}",
+    "assessmentScorePayloadJson": "",
+    "currentRoute": 0,
+    "hasCurrentRoute": true,
+    "player": {
+        "px": 0.0,
+        "py": 0.0,
+        "pz": 0.0,
+        "rx": 0.0,
+        "ry": 0.0,
+        "rz": 0.0
+    },
+    "host": {
+        "px": 0.0,
+        "py": 0.0,
+        "pz": 0.0,
+        "rx": 0.0,
+        "ry": 0.0,
+        "rz": 0.0
+    },
+    "objects": []
+}

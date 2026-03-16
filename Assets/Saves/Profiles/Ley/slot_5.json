@@ -1,0 +1,37 @@
+﻿{
+    "sceneName": "05_Chapter1",
+    "saveLabel": "05_Chapter1 - 00:13:16",
+    "totalPlaytimeSeconds": 796,
+    "realWorldUnixSeconds": 1773368647,
+    "playerName": "Ley",
+    "selectedCharacterIndex": 1,
+    "hasSelectedCharacterIndex": true,
+    "selectedCharacterPrefabName": "MCFem@Avatar",
+    "objectivePayloadJson": "{\"profileKey\":\"default\",\"context\":1,\"currentIndex\":14,\"battleKeys\":[],\"battleValues\":[],\"contextKeys\":[\"default|Hub\",\"default|Chapter1\"],\"contextCurrentIndex\":[-1,14],\"ctxOwner\":[],\"ctxKey\":[],\"ctxVal\":[]}",
+    "rewardPayloadJson": "{\"unlockedRewards\":[],\"pendingRewards\":[]}",
+    "assessmentScorePayloadJson": "{\"entries\":[]}",
+    "currentRoute": 1,
+    "hasCurrentRoute": true,
+    "player": {
+        "px": 2864.2822265625,
+        "py": 85.28172302246094,
+        "pz": -351.780029296875,
+        "rx": 0.0,
+        "ry": 184.3768310546875,
+        "rz": 0.0
+    },
+    "host": {
+        "px": 2864.314208984375,
+        "py": 85.4666748046875,
+        "pz": -324.5009460449219,
+        "rx": 0.0,
+        "ry": 262.2005310058594,
+        "rz": 0.0
+    },
+    "objects": [
+        {
+            "id": "Host",
+            "payload": "{\"entries\":[{\"type\":\"TransformStateSaveable, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null\",\"state\":\"{\\\"px\\\":2864.314208984375,\\\"py\\\":85.4666748046875,\\\"pz\\\":-324.5009460449219,\\\"rx\\\":0.0,\\\"ry\\\":262.2005310058594,\\\"rz\\\":0.0}\"}]}"
+        }
+    ]
+}

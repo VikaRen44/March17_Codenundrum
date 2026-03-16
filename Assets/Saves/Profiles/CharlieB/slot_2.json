@@ -1,0 +1,37 @@
+﻿{
+    "sceneName": "05_Chapter1",
+    "saveLabel": "05_Chapter1 - 00:05:24",
+    "totalPlaytimeSeconds": 325,
+    "realWorldUnixSeconds": 1773421103,
+    "playerName": "CharlieB",
+    "selectedCharacterIndex": 0,
+    "hasSelectedCharacterIndex": true,
+    "selectedCharacterPrefabName": "MC@Avatar",
+    "objectivePayloadJson": "{\"profileKey\":\"default\",\"context\":1,\"currentIndex\":4,\"battleKeys\":[],\"battleValues\":[],\"contextKeys\":[\"default|Hub\",\"default|Chapter1\"],\"contextCurrentIndex\":[2,4],\"ctxOwner\":[],\"ctxKey\":[],\"ctxVal\":[]}",
+    "rewardPayloadJson": "{\"unlockedRewards\":[],\"pendingRewards\":[]}",
+    "assessmentScorePayloadJson": "{\"entries\":[]}",
+    "currentRoute": 1,
+    "hasCurrentRoute": true,
+    "player": {
+        "px": 2864.115478515625,
+        "py": 85.28172302246094,
+        "pz": -352.53070068359377,
+        "rx": 0.0,
+        "ry": 235.77685546875,
+        "rz": 0.0
+    },
+    "host": {
+        "px": 2865.064208984375,
+        "py": 85.40560150146485,
+        "pz": -348.2441101074219,
+        "rx": 0.0,
+        "ry": 111.99346923828125,
+        "rz": 0.0
+    },
+    "objects": [
+        {
+            "id": "Host",
+            "payload": "{\"entries\":[{\"type\":\"TransformStateSaveable, Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null\",\"state\":\"{\\\"px\\\":2865.064208984375,\\\"py\\\":85.40560150146485,\\\"pz\\\":-348.2441101074219,\\\"rx\\\":0.0,\\\"ry\\\":111.99346923828125,\\\"rz\\\":0.0}\"}]}"
+        }
+    ]
+}

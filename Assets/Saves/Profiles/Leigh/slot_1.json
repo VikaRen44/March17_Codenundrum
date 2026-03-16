@@ -1,0 +1,32 @@
+﻿{
+    "sceneName": "04_Gamehub",
+    "saveLabel": "04_Gamehub - 00:00:58",
+    "totalPlaytimeSeconds": 58,
+    "realWorldUnixSeconds": 1773387603,
+    "playerName": "Leigh",
+    "selectedCharacterIndex": 0,
+    "hasSelectedCharacterIndex": true,
+    "selectedCharacterPrefabName": "MC@Avatar",
+    "objectivePayloadJson": "{\"profileKey\":\"default\",\"context\":0,\"currentIndex\":2,\"battleKeys\":[],\"battleValues\":[],\"contextKeys\":[\"default|Hub\"],\"contextCurrentIndex\":[2],\"ctxOwner\":[],\"ctxKey\":[],\"ctxVal\":[]}",
+    "rewardPayloadJson": "{\"unlockedRewards\":[],\"pendingRewards\":[]}",
+    "assessmentScorePayloadJson": "{\"entries\":[]}",
+    "currentRoute": 1,
+    "hasCurrentRoute": true,
+    "player": {
+        "px": -1.4616031646728516,
+        "py": -2.8685011863708498,
+        "pz": 20.604232788085939,
+        "rx": 0.0,
+        "ry": 359.99346923828127,
+        "rz": 0.0
+    },
+    "host": {
+        "px": 0.0,
+        "py": 0.0,
+        "pz": 0.0,
+        "rx": 0.0,
+        "ry": 0.0,
+        "rz": 0.0
+    },
+    "objects": []
+}

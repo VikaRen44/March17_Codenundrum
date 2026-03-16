@@ -1,0 +1,104 @@
+{
+  "questions": [
+    {
+      "question": "A heap is best described as:",
+      "choices": ["A random pile", "A sorted list", "An organized structure (tree) with priority rules", "A single node"],
+      "correctIndex": 2
+    },
+    {
+      "question": "In a Max-Heap, which value is at the top?",
+      "choices": ["The smallest", "The average", "The largest", "A random value"],
+      "correctIndex": 2
+    },
+    {
+      "question": "In a Min-Heap, which value is at the top?",
+      "choices": ["The smallest", "The average", "The largest", "A random value"],
+      "correctIndex": 0
+    },
+    {
+      "question": "In a Max-Heap tree, what do you call the node above other nodes?",
+      "choices": ["The kids", "The parent", "The fathers", "Branch"],
+      "correctIndex": 1
+    },
+    {
+      "question": "In the story, building a heap represents:",
+      "choices": ["Structuring priorities before taking action", "Avoiding difficult decisions", "Forgetting memories", "A random value"],
+      "correctIndex": 0
+    },
+    {
+      "question": "If Faith puts less important items first instead of the most important ones, what structure does this resemble?",
+      "choices": ["A correct max-heap", "A min-heap when a max-heap is required", "A sorted array", "A stack"],
+      "correctIndex": 1
+    },
+    {
+      "question": "What is the goal when building a heap?",
+      "choices": ["To randomly arrange the items", "To organize the items so they follow the heap rule", "To remove the smallest item", "To reverse the order of all items"],
+      "correctIndex": 1
+    },
+    {
+      "question": "What is the main goal of Heap Sort?",
+      "choices": ["To arrange items in order", "To mix items randomly", "To remove items", "To color items"],
+      "correctIndex": 0
+    },
+    {
+      "question": "If the goal is to sort items in ASCENDING order using Heap Sort, what kind of heap are you making?",
+      "choices": ["Max-Heap", "Min-Heap", "Either works the same way", "Neither"],
+      "correctIndex": 0
+    },
+    {
+      "question": "If the goal is to sort items in DESCENDING order using Heap Sort, what kind of heap are you making?",
+      "choices": ["Max-Heap", "Min-Heap", "Either works the same way", "Neither"],
+      "correctIndex": 1
+    },
+    {
+      "question": "In Heap Sort, how are items placed into their final order?",
+      "choices": ["All at once", "One at a time", "Two at a time", "Randomly"],
+      "correctIndex": 1
+    },
+    {
+      "question": "What makes Heap Sort different from simple sorting methods?",
+      "choices": ["It uses a heap structure to organize items", "It never moves items", "It works randomly", "It avoids structure"],
+      "correctIndex": 0
+    },
+    {
+      "question": "As more items are placed correctly, what happens to the unsorted group?",
+      "choices": ["It increases", "It stays the same", "It decreases", "It duplicates"],
+      "correctIndex": 2
+    },
+    {
+      "question": "When does Heap Sort finish?",
+      "choices": ["When one item remains", "When the list is empty", "When all items are placed in order", "When items stop moving"],
+      "correctIndex": 2
+    },
+    {
+      "question": "What is the main goal of the QuickSort algorithm?",
+      "choices": ["To shuffle numbers randomly", "To sort items into order", "To delete numbers", "To duplicate numbers"],
+      "correctIndex": 1
+    },
+    {
+      "question": "In QuickSort, what is a pivot?",
+      "choices": ["The smallest number", "The largest number", "A chosen number used to compare other numbers", "The final answer"],
+      "correctIndex": 2
+    },
+    {
+      "question": "What step in Quick Sort divides numbers into groups around the pivot?",
+      "choices": ["Searching for numbers", "Dividing the numbers into groups", "Deleting numbers", "Combining numbers together"],
+      "correctIndex": 1
+    },
+    {
+      "question": "After grouping the numbers around a pivot, what happens next?",
+      "choices": ["The algorithm stops immediately", "The process repeats on the smaller groups", "All numbers are deleted", "The pivot changes color"],
+      "correctIndex": 1
+    },
+    {
+      "question": "What do you do with numbers smaller than the pivot?",
+      "choices": ["Put them in the Less Than group", "Delete them", "Ignore them", "Turn them into pivots"],
+      "correctIndex": 0
+    },
+    {
+      "question": "What is the final result after repeating the grouping process many times?",
+      "choices": ["The numbers become sorted in order", "The numbers disappear", "The pivot changes value", "The numbers stay random"],
+      "correctIndex": 0
+    }
+  ]
+}
