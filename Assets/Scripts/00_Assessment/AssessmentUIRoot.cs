@@ -117,6 +117,13 @@ public class AssessmentUIRoot : MonoBehaviour
     [Tooltip("Optional TMP text inside the win panel that shows the final score for this play.")]
     public TMP_Text winScoreText;
 
+    [Header("Win Skip Input (NEW)")]
+    [Tooltip("If true, pressing E during the win screen will skip the hold time and return immediately.")]
+    public bool allowSkipWinHoldWithE = true;
+
+    [Tooltip("Optional extra keys that can also skip the win hold.")]
+    public bool allowSubmitToSkipWinHold = false;
+
     [Header("Return Fallback (Safety)")]
     public string fallbackReturnSceneName = "";
     public bool forceUnpauseOnReturn = true;
@@ -914,8 +921,6 @@ public class AssessmentUIRoot : MonoBehaviour
         if (!string.IsNullOrWhiteSpace(comingSoonJsonFileName))
             return matchedJson;
 
-        // If triggerComingSoonOnFinish is ON but no specific filter was set,
-        // allow this assessment to trigger it.
         return true;
     }
 
@@ -937,7 +942,7 @@ public class AssessmentUIRoot : MonoBehaviour
             try { winAnimator.SetTrigger(winTrigger); } catch { }
         }
 
-        yield return new WaitForSecondsRealtime(Mathf.Max(0f, winHoldSeconds > 0 ? winHoldSeconds : autoCloseDelay));
+        yield return StartCoroutine(WaitForWinSkipOrTimeout(Mathf.Max(0f, winHoldSeconds > 0 ? winHoldSeconds : autoCloseDelay)));
 
         if (finishRoot != null && finishText != null)
             yield return StartCoroutine(FinishOverlayRoutine());
@@ -996,13 +1001,11 @@ public class AssessmentUIRoot : MonoBehaviour
             !string.IsNullOrWhiteSpace(hubSceneName) &&
             string.Equals(targetReturnScene, hubSceneName, StringComparison.OrdinalIgnoreCase);
 
-        // ✅ NEW: arm Coming Soon popup only when this assessment qualifies and it is returning to hub
         if (isReturningToHub && ShouldTriggerComingSoonPopup())
         {
             HubReturnFlags.showComingSoonAfterCh2Assessment = true;
         }
 
-        // ✅ Only force named spawn if launch explicitly wants it and NOT default hub spawn
         if (
             isReturningToHub &&
             !_launchReturnToDefaultHubSpawn &&
@@ -1025,7 +1028,6 @@ public class AssessmentUIRoot : MonoBehaviour
             yield break;
         }
 
-        // ✅ NEW: direct scene return for story button flow
         if (!string.IsNullOrWhiteSpace(_launchReturnSceneName))
         {
             SceneManager.LoadScene(_launchReturnSceneName, LoadSceneMode.Single);
@@ -1039,6 +1041,35 @@ public class AssessmentUIRoot : MonoBehaviour
         }
 
         Debug.LogError("[AssessmentUIRoot] RETURN FAILED: No HubMinigameReturnContext, no MinigameReturnContext, no launch return scene, AND no fallbackReturnSceneName set.");
+    }
+
+    private IEnumerator WaitForWinSkipOrTimeout(float seconds)
+    {
+        float dur = Mathf.Max(0f, seconds);
+        if (dur <= 0f)
+            yield break;
+
+        float elapsed = 0f;
+
+        while (elapsed < dur)
+        {
+            if (ShouldSkipWinHoldNow())
+                yield break;
+
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+    }
+
+    private bool ShouldSkipWinHoldNow()
+    {
+        if (allowSkipWinHoldWithE && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+            return true;
+
+        if (allowSubmitToSkipWinHold && submitAction != null && submitAction.action != null && submitAction.action.WasPressedThisFrame())
+            return true;
+
+        return false;
     }
 
     private void TryUnlockFinishRewards()

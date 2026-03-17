@@ -29,6 +29,9 @@ public class SaveData
     // ✅ NEW: assessment scores payload (JSON)
     public string assessmentScorePayloadJson = "";
 
+    // ✅ NEW: minigame scores payload (JSON)
+    public string minigameScorePayloadJson = "";
+
     // ✅ NEW: route / story flag save support
     public int currentRoute = (int)Route.Neutral;
     public bool hasCurrentRoute = false;

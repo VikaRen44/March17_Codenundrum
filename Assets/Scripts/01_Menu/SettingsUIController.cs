@@ -59,6 +59,16 @@ public class SettingsUIController : MonoBehaviour
     [Tooltip("If true, shows Return to Main Menu button (if assigned). Set FALSE in menu UI.")]
     public bool enableReturnToMainMenu = false;
 
+    [Header("Return to Game Hub (NEW)")]
+    [Tooltip("Assign a button that returns to the Game Hub.")]
+    public Button returnToHubButton;
+
+    [Tooltip("Scene name for Game Hub (e.g., 04_Gamehub).")]
+    public string hubSceneName = "04_Gamehub";
+
+    [Tooltip("If true, shows Return to Game Hub button.")]
+    public bool enableReturnToHub = false;
+
     [Header("Modals")]
     public SimpleModal confirmModal;
     public SimpleModal infoModal;
@@ -288,6 +298,9 @@ public class SettingsUIController : MonoBehaviour
         if (returnToMenuButton)
             returnToMenuButton.onClick.AddListener(OnReturnToMenuClicked);
 
+        if (returnToHubButton)
+            returnToHubButton.onClick.AddListener(OnReturnToHubClicked);
+
         RefreshReturnToMenuVisibility();
     }
 
@@ -494,6 +507,7 @@ public class SettingsUIController : MonoBehaviour
             if (masterSlider != null) target = masterSlider.gameObject;
             else if (applyButton != null) target = applyButton.gameObject;
             else if (cancelButton != null) target = cancelButton.gameObject;
+            else if (returnToHubButton != null && returnToHubButton.gameObject.activeInHierarchy) target = returnToHubButton.gameObject;
             else if (returnToMenuButton != null && returnToMenuButton.gameObject.activeInHierarchy) target = returnToMenuButton.gameObject;
         }
 
@@ -672,8 +686,11 @@ public class SettingsUIController : MonoBehaviour
 
     private void RefreshReturnToMenuVisibility()
     {
-        if (returnToMenuButton == null) return;
-        returnToMenuButton.gameObject.SetActive(enableReturnToMainMenu);
+        if (returnToMenuButton != null)
+            returnToMenuButton.gameObject.SetActive(enableReturnToMainMenu);
+
+        if (returnToHubButton != null)
+            returnToHubButton.gameObject.SetActive(enableReturnToHub);
     }
 
     private void OnReturnToMenuClicked()
@@ -703,6 +720,37 @@ public class SettingsUIController : MonoBehaviour
                 else gameObject.SetActive(false);
 
                 SceneManager.LoadScene(mainMenuSceneName);
+            },
+            onNo: () => { }
+        );
+    }
+
+    private void OnReturnToHubClicked()
+    {
+        if (!enableReturnToHub) return;
+
+        var confirm = SafeConfirmModal();
+        if (confirm == null) return;
+
+        bool hasChanges = (_working != null && _applied != null && !_working.Equals(_applied));
+        string msg = hasChanges
+            ? "Return to Game Hub?\nUnsaved changes will be lost."
+            : "Return to Game Hub?";
+
+        confirm.ShowConfirm(
+            msg,
+            onYes: () =>
+            {
+                Time.timeScale = 1f;
+                AudioListener.pause = false;
+
+                if (playerInput != null && playerInput.actions != null)
+                    playerInput.actions.bindingMask = null;
+
+                if (settingsRoot) settingsRoot.SetActive(false);
+                else gameObject.SetActive(false);
+
+                SceneManager.LoadScene(hubSceneName);
             },
             onNo: () => { }
         );

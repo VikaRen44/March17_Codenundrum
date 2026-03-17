@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
@@ -132,6 +133,54 @@ public class UIPathManager : MonoBehaviour
     public bool allowSelectingEndpoints = true;
 
     // ---------------------------
+    // ✅ TIMER + RESULTS UI
+    // ---------------------------
+    [Header("Timer")]
+    public TMP_Text timerText;
+
+    [Tooltip("If true, timer survives scene reloads during the same active run.")]
+    public bool preserveTimerAcrossSceneReloads = true;
+
+    [Header("Completion Panel")]
+    public GameObject completionPanel;
+    public TMP_Text completionTimeText;
+
+    [Header("Stars")]
+    public Image[] stars;
+    public Sprite filledStar;
+    public Sprite emptyStar;
+
+    [Header("Minigame Save Result")]
+    [Tooltip("Unique key used by MinigameScoreManager for this nodes/path minigame.")]
+    public string minigameScoreKey = "NODES_GAME";
+
+    [Tooltip("If true, save the minigame stars/time result into the current minigame score manager.")]
+    public bool saveMinigameResult = true;
+
+    [Header("Finish Overlay")]
+    public GameObject finishRoot;
+    public TMP_Text finishText;
+    public string finishMessage = "FINISHED!";
+    public float finishHoldSeconds = 0.8f;
+
+    [Header("Finish Ease")]
+    public AnimationCurve finishEase = AnimationCurve.EaseInOut(0, 0, 1, 1);
+    public float finishScaleMin = 0.75f;
+    public float finishScaleMax = 1.15f;
+    public float finishFontSizeMultiplier = 2.5f;
+    public bool forceCenterAlignForFinish = true;
+
+    [Header("Results Return Flow")]
+    [Tooltip("How many seconds to wait on the completion panel before auto-returning.")]
+    public float resultsAutoReturnSeconds = 20f;
+
+    [Tooltip("Optional action for skipping the results wait and returning immediately.")]
+    public InputActionReference returnEarlyAction;
+
+    [Tooltip("Keyboard fallback key for skipping results wait.")]
+    public Key skipResultsKey = Key.E;
+
+    // ---------------------------
     // Internal path data
     // ---------------------------
     private readonly List<Vector2> sampledPoints = new List<Vector2>();
@@ -166,6 +215,15 @@ public class UIPathManager : MonoBehaviour
     private Vector3[] _originalNodeScales;
     private Graphic[] _nodeGraphics;
     private Color[] _originalNodeColors;
+
+    // ---------------------------
+    // ✅ TIMER SESSION STATE
+    // ---------------------------
+    private static bool s_timerSessionActive = false;
+    private static float s_persistentRunTime = 0f;
+
+    private bool timerRunning = false;
+    private bool showingResults = false;
 
     private void Awake()
     {
@@ -207,6 +265,15 @@ public class UIPathManager : MonoBehaviour
         ResetRunner();
         UpdateLoopIndicator();
 
+        if (completionPanel != null)
+            completionPanel.SetActive(false);
+
+        if (finishRoot != null)
+            finishRoot.SetActive(false);
+
+        InitializeTimerSession();
+        UpdateTimerUI();
+
         if (enableNodeControllerSupport && autoSelectFirstNodeOnStart)
         {
             int first = GetDefaultSelectableIndex();
@@ -222,6 +289,25 @@ public class UIPathManager : MonoBehaviour
             _candidateControlIndex = first;
             RefreshSelectedNodeVisuals();
         }
+    }
+
+    private void InitializeTimerSession()
+    {
+        if (preserveTimerAcrossSceneReloads)
+        {
+            if (!s_timerSessionActive)
+            {
+                s_timerSessionActive = true;
+                s_persistentRunTime = 0f;
+            }
+        }
+        else
+        {
+            s_timerSessionActive = true;
+            s_persistentRunTime = 0f;
+        }
+
+        timerRunning = true;
     }
 
     private void CacheControlPointPositions()
@@ -310,7 +396,16 @@ public class UIPathManager : MonoBehaviour
 
     private void Update()
     {
+        if (timerRunning)
+        {
+            s_persistentRunTime += Time.deltaTime;
+            UpdateTimerUI();
+        }
+
         if (sampledPoints.Count == 0 || runnerBall == null)
+            return;
+
+        if (showingResults)
             return;
 
         HandleNodeControllerInput();
@@ -362,9 +457,6 @@ public class UIPathManager : MonoBehaviour
         CheckCheckpoints();
     }
 
-    // -------------------------------------------------------------
-    // ✅ INPUT ACTION HELPERS
-    // -------------------------------------------------------------
     private void EnableNodeInputActions(bool enable)
     {
         if (navigateAction != null && navigateAction.action != null)
@@ -390,11 +482,14 @@ public class UIPathManager : MonoBehaviour
             if (enable) cancelAction.action.Enable();
             else cancelAction.action.Disable();
         }
+
+        if (returnEarlyAction != null && returnEarlyAction.action != null)
+        {
+            if (enable) returnEarlyAction.action.Enable();
+            else returnEarlyAction.action.Disable();
+        }
     }
 
-    // -------------------------------------------------------------
-    // ✅ NODE SELECTION + MOVEMENT
-    // -------------------------------------------------------------
     private void HandleNodeControllerInput()
     {
         if (!enableNodeControllerSupport || controlPoints == null || controlPoints.Length == 0)
@@ -404,7 +499,6 @@ public class UIPathManager : MonoBehaviour
         if (navigateAction != null && navigateAction.action != null)
             nav = navigateAction.action.ReadValue<Vector2>();
 
-        // SELECT ACTION
         if (selectAction != null && selectAction.action != null && selectAction.action.WasPressedThisFrame())
         {
             if (_selectedControlIndex < 0)
@@ -419,14 +513,12 @@ public class UIPathManager : MonoBehaviour
             }
         }
 
-        // TOGGLE MOVE ACTION
         if (toggleMoveAction != null && toggleMoveAction.action != null && toggleMoveAction.action.WasPressedThisFrame())
         {
             if (_selectedControlIndex >= 0)
                 _selectedNodeMoveMode = !_selectedNodeMoveMode;
         }
 
-        // CANCEL ACTION
         if (cancelAction != null && cancelAction.action != null && cancelAction.action.WasPressedThisFrame())
         {
             if (_selectedNodeMoveMode)
@@ -442,14 +534,12 @@ public class UIPathManager : MonoBehaviour
         if (nav.magnitude < navigationDeadzone)
             return;
 
-        // MOVE MODE = move selected node
         if (_selectedNodeMoveMode)
         {
             TryMoveSelectedNode(nav);
             return;
         }
 
-        // NORMAL MODE = move candidate/highlight between nodes using Navigate
         if (Time.unscaledTime >= _nextNavigationTime)
         {
             int startIndex;
@@ -593,9 +683,6 @@ public class UIPathManager : MonoBehaviour
         return _selectedNodeMoveMode;
     }
 
-    // -------------------------------------------------------------
-    // ✅ NODE VISUAL HELPERS
-    // -------------------------------------------------------------
     private void CacheNodeVisualState()
     {
         if (controlPoints == null)
@@ -723,9 +810,6 @@ public class UIPathManager : MonoBehaviour
         }
     }
 
-    // -------------------------------------------------------------
-    // ✅ SFX helpers
-    // -------------------------------------------------------------
     private void PlaySfx(AudioClip clip)
     {
         if (clip == null || sfxSource == null) return;
@@ -736,9 +820,6 @@ public class UIPathManager : MonoBehaviour
         sfxSource.PlayOneShot(clip, Mathf.Clamp01(sfxVolume));
     }
 
-    // -------------------------------------------------------------
-    // ✅ Always stick to the path
-    // -------------------------------------------------------------
     private void SnapRunnerToPath(Vector2 posInPanelSpace)
     {
         if (sampledPoints.Count < 2)
@@ -802,9 +883,6 @@ public class UIPathManager : MonoBehaviour
         return Vector2.Lerp(a, b, t);
     }
 
-    // -------------------------------------------------------------
-    // ✅ SUCCESSFUL LAP HANDLING
-    // -------------------------------------------------------------
     private void HandleSuccessfulLap()
     {
         _loopsCompleted++;
@@ -823,6 +901,7 @@ public class UIPathManager : MonoBehaviour
             runnerBall.anchoredPosition = sampledPoints[sampledPoints.Count - 1];
 
             OnPuzzleSolved?.Invoke();
+            FinishMinigame();
             return;
         }
 
@@ -862,9 +941,6 @@ public class UIPathManager : MonoBehaviour
         }
     }
 
-    // -------------------------------------------------------------
-    // ✅ CHECKPOINT LOGIC + SFX
-    // -------------------------------------------------------------
     private void CheckCheckpoints()
     {
         if (_isFailResetting) return;
@@ -964,5 +1040,253 @@ public class UIPathManager : MonoBehaviour
         int done = Mathf.Clamp(_loopsCompleted, 0, req);
 
         loopIndicatorText.text = $"{loopIndicatorPrefix}: {done} / {req}";
+    }
+
+    private void UpdateTimerUI()
+    {
+        if (timerText == null) return;
+
+        int minutes = Mathf.FloorToInt(s_persistentRunTime / 60f);
+        int seconds = Mathf.FloorToInt(s_persistentRunTime % 60f);
+        timerText.text = $"{minutes:00}:{seconds:00}";
+    }
+
+    private void StopTimer()
+    {
+        timerRunning = false;
+        UpdateTimerUI();
+    }
+
+    private int CalculateStars(float time)
+    {
+        if (time <= 30f) return 3;
+        if (time <= 60f) return 2;
+        if (time <= 120f) return 1;
+        return 0;
+    }
+
+    private void FinishMinigame()
+    {
+        if (showingResults) return;
+
+        StopTimer();
+        StartCoroutine(FinishThenResultsRoutine());
+    }
+
+    private IEnumerator FinishThenResultsRoutine()
+    {
+        showingResults = true;
+
+        if (finishRoot != null && finishText != null)
+            yield return StartCoroutine(FinishOverlayRoutine());
+
+        if (completionPanel != null)
+        {
+            completionPanel.SetActive(true);
+            ForceEnableTree(completionPanel);
+        }
+
+        int minutes = Mathf.FloorToInt(s_persistentRunTime / 60f);
+        int seconds = Mathf.FloorToInt(s_persistentRunTime % 60f);
+
+        if (completionTimeText != null)
+            completionTimeText.text = $"Completion Time: {minutes:00}:{seconds:00}";
+
+        int starCount = CalculateStars(s_persistentRunTime);
+
+        // ✅ NEW: save nodes minigame result before return
+        RecordMinigameResult(starCount, s_persistentRunTime);
+
+        yield return StartCoroutine(AnimateStars(starCount));
+
+        float t = 0f;
+        float waitTime = Mathf.Max(0f, resultsAutoReturnSeconds);
+
+        while (t < waitTime)
+        {
+            if (WasReturnEarlyPressed())
+                break;
+
+            t += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        ReturnToMainSceneAndClearTimer();
+    }
+
+    private void RecordMinigameResult(int starCount, float timeSeconds)
+    {
+        if (!saveMinigameResult) return;
+        if (string.IsNullOrWhiteSpace(minigameScoreKey)) return;
+
+        var mgr = MinigameScoreManager.EnsureInstance();
+        if (mgr == null) return;
+
+        mgr.RecordResult(minigameScoreKey, starCount, Mathf.Max(0f, timeSeconds));
+    }
+
+    private bool WasReturnEarlyPressed()
+    {
+        if (returnEarlyAction != null && returnEarlyAction.action != null && returnEarlyAction.action.WasPressedThisFrame())
+            return true;
+
+        if (Keyboard.current != null)
+        {
+            var keyControl = Keyboard.current[skipResultsKey];
+            if (keyControl != null && keyControl.wasPressedThisFrame)
+                return true;
+        }
+
+        return false;
+    }
+
+    private void ReturnToMainSceneAndClearTimer()
+    {
+        ClearPersistentTimerSession();
+
+        if (HubMinigameReturnContext.hasData && !string.IsNullOrWhiteSpace(HubMinigameReturnContext.returnSceneName))
+        {
+            HubMinigameReturnContext.ReturnToWorld();
+            return;
+        }
+        else if (MinigameReturnContext.hasData && !string.IsNullOrWhiteSpace(MinigameReturnContext.returnSceneName))
+        {
+            MinigameReturnContext.ReturnToWorld();
+            return;
+        }
+
+        Debug.LogWarning("[UIPathManager] No return context set. Story uses MinigameReturnContext; Hub menu uses HubMinigameReturnContext.");
+        showingResults = false;
+        timerRunning = false;
+    }
+
+    private void ClearPersistentTimerSession()
+    {
+        s_timerSessionActive = false;
+        s_persistentRunTime = 0f;
+    }
+
+    private IEnumerator FinishOverlayRoutine()
+    {
+        if (finishRoot == null || finishText == null) yield break;
+
+        finishRoot.SetActive(true);
+        ForceEnableTree(finishRoot);
+
+        var textGO = finishText.gameObject;
+        var cg = textGO.GetComponent<CanvasGroup>();
+        if (cg == null) cg = textGO.AddComponent<CanvasGroup>();
+
+        var rt = finishText.rectTransform;
+
+        float originalFontSize = finishText.fontSize;
+        bool originalAutoSize = finishText.enableAutoSizing;
+        TextAlignmentOptions originalAlign = finishText.alignment;
+
+        if (forceCenterAlignForFinish)
+            finishText.alignment = TextAlignmentOptions.Center;
+
+        finishText.enableAutoSizing = false;
+        finishText.fontSize = originalFontSize * Mathf.Max(0.01f, finishFontSizeMultiplier);
+
+        Vector3 baseScale = rt != null ? rt.localScale : Vector3.one;
+        finishText.text = string.IsNullOrWhiteSpace(finishMessage) ? "FINISHED!" : finishMessage;
+
+        yield return AnimateOverlayInOut(cg, rt, baseScale, Mathf.Max(0.05f, finishHoldSeconds));
+
+        finishText.fontSize = originalFontSize;
+        finishText.enableAutoSizing = originalAutoSize;
+        finishText.alignment = originalAlign;
+
+        finishRoot.SetActive(false);
+    }
+
+    private IEnumerator AnimateOverlayInOut(CanvasGroup cg, RectTransform rt, Vector3 baseScale, float holdSeconds)
+    {
+        float inDur = 0.18f;
+        float outDur = 0.18f;
+
+        yield return AnimateOverlay(cg, rt, baseScale, 0f, 1f, finishScaleMin, finishScaleMax, inDur);
+        yield return new WaitForSecondsRealtime(Mathf.Max(0.01f, holdSeconds));
+        yield return AnimateOverlay(cg, rt, baseScale, 1f, 0f, finishScaleMax, finishScaleMin, outDur);
+    }
+
+    private IEnumerator AnimateOverlay(CanvasGroup cg, RectTransform rt, Vector3 baseScale, float a0, float a1, float s0, float s1, float dur)
+    {
+        if (cg != null) cg.alpha = a0;
+        if (rt != null) rt.localScale = baseScale * s0;
+
+        float t = 0f;
+        dur = Mathf.Max(0.01f, dur);
+
+        while (t < dur)
+        {
+            t += Time.unscaledDeltaTime;
+            float u = Mathf.Clamp01(t / dur);
+            float e = finishEase != null ? finishEase.Evaluate(u) : u;
+
+            if (cg != null) cg.alpha = Mathf.LerpUnclamped(a0, a1, e);
+            if (rt != null) rt.localScale = baseScale * Mathf.LerpUnclamped(s0, s1, e);
+
+            yield return null;
+        }
+
+        if (cg != null) cg.alpha = a1;
+        if (rt != null) rt.localScale = baseScale * s1;
+    }
+
+    private IEnumerator AnimateStars(int starCount)
+    {
+        if (stars == null || stars.Length == 0) yield break;
+
+        for (int i = 0; i < stars.Length; i++)
+        {
+            if (stars[i] == null) continue;
+
+            stars[i].sprite = i < starCount ? filledStar : emptyStar;
+            stars[i].transform.localScale = Vector3.zero;
+
+            float t = 0f;
+            float duration = 0.25f;
+
+            while (t < duration)
+            {
+                t += Time.unscaledDeltaTime;
+                float scale = Mathf.Lerp(0f, 1f, t / duration);
+                stars[i].transform.localScale = Vector3.one * scale;
+                yield return null;
+            }
+
+            stars[i].transform.localScale = Vector3.one;
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+    }
+
+    private static void ForceEnableTree(GameObject root)
+    {
+        if (!root) return;
+
+        if (!root.activeSelf) root.SetActive(true);
+
+        var t = root.transform;
+        for (int i = 0; i < t.childCount; i++)
+        {
+            var child = t.GetChild(i).gameObject;
+            if (!child.activeSelf) child.SetActive(true);
+            ForceEnableTree(child);
+        }
+
+        var cgs = root.GetComponentsInChildren<CanvasGroup>(true);
+        foreach (var cg in cgs)
+            cg.alpha = Mathf.Clamp01(cg.alpha <= 0f ? 1f : cg.alpha);
+
+        var canvases = root.GetComponentsInChildren<Canvas>(true);
+        foreach (var c in canvases) c.enabled = true;
+
+        var images = root.GetComponentsInChildren<Image>(true);
+        foreach (var img in images) img.enabled = true;
+
+        var tmps = root.GetComponentsInChildren<TMP_Text>(true);
+        foreach (var tmp in tmps) tmp.enabled = true;
     }
 }

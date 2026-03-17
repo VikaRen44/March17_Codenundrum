@@ -18,8 +18,8 @@ public class UIPathPuzzleGenerator : MonoBehaviour
     public RectTransform checkpointPrefab;
 
     [Header("Checkpoint Generation")]
-    public int minCheckpoints = 2;
-    public int maxCheckpoints = 4;
+    public int minCheckpoints = 4;
+    public int maxCheckpoints = 6;
     public float checkpointRadius = 40f;
 
     [Tooltip("Minimum distance in panel units between any two checkpoints.")]
@@ -39,12 +39,6 @@ public class UIPathPuzzleGenerator : MonoBehaviour
     public int firstDraggableIndex = 1;
     public int lastDraggableIndex = -2;   // negative means 'len - 2'
 
-    [Header("Win UI")]
-    public GameObject winRoot;
-    public Animator winAnimator;
-    public string winTrigger = "Win";
-    public float winHoldSeconds = 1.25f;
-
     [Header("Objective Update (Optional)")]
     public bool setObjectiveWinOnReturn = true;
     public string completeObjectiveIdOnWin = "";
@@ -57,10 +51,10 @@ public class UIPathPuzzleGenerator : MonoBehaviour
     public bool forceUnpauseOnReturn = true;
 
     // ============================================================
-    // START / FINISH INDICATORS (same style as your GalleryGame)
+    // START INDICATORS
     // ============================================================
 
-    [Header("Start Countdown Gate (NEW)")]
+    [Header("Start Countdown Gate")]
     public bool enableStartCountdownGate = true;
     public GameObject countdownRoot;
     public TMP_Text countdownText;
@@ -68,14 +62,8 @@ public class UIPathPuzzleGenerator : MonoBehaviour
     public float countdownStartHoldSeconds = 0.35f;
     public string countdownStartText = "START";
 
-    [Header("Finish Overlay (NEW)")]
-    public GameObject finishRoot;
-    public TMP_Text finishText;
-    public string finishMessage = "FINISHED!";
-    public float finishHoldSeconds = 0.8f;
-
-    [Header("Countdown/Finish Ease (NEW)")]
-    [Tooltip("Ease for fade/scale in/out on Countdown + Finish overlays (TEXT ONLY).")]
+    [Header("Countdown Ease")]
+    [Tooltip("Ease for fade/scale in/out on countdown overlay (TEXT ONLY).")]
     public AnimationCurve countdownEase = AnimationCurve.EaseInOut(0, 0, 1, 1);
     public float countdownScaleMin = 0.75f;
     public float countdownScaleMax = 1.15f;
@@ -100,10 +88,7 @@ public class UIPathPuzzleGenerator : MonoBehaviour
         if (pathManager != null && pathManager.generator == null)
             pathManager.generator = this;
 
-        // ensure overlays start hidden
         if (countdownRoot) countdownRoot.SetActive(false);
-        if (finishRoot) finishRoot.SetActive(false);
-        if (winRoot) winRoot.SetActive(false);
     }
 
     private void OnEnable()
@@ -120,7 +105,6 @@ public class UIPathPuzzleGenerator : MonoBehaviour
 
     private void Start()
     {
-        // IMPORTANT: first entry should NOT start runner until countdown ends.
         GenerateNewPuzzle(startRunnerImmediately: !enableStartCountdownGate);
 
         if (enableStartCountdownGate)
@@ -153,38 +137,29 @@ public class UIPathPuzzleGenerator : MonoBehaviour
             SetInputLocked(false);
     }
 
-    // Overloads with runner control
     private void GenerateNewPuzzleForNextLoop(bool startRunnerImmediately)
     {
         _won = false;
-        if (winRoot) winRoot.SetActive(false);
 
-        // Always unlock at start of any new puzzle
         LockAllDragPoints(false);
 
         InternalGeneratePuzzleRobust();
 
         pathManager.RebuildPath();
 
-        // DO NOT start runner yet if we are gating with countdown
         if (startRunnerImmediately)
             StartRunner(keepLoops: true);
         else
-            StopRunner(); // make sure it is not moving
+            StopRunner();
 
         if (!lockNodesOnWin)
-        {
-            // still ensure draggable points are usable
             LockAllDragPoints(false);
-        }
     }
 
     private void GenerateNewPuzzle(bool startRunnerImmediately)
     {
         _won = false;
-        if (winRoot) winRoot.SetActive(false);
 
-        // Always unlock at start of any new puzzle
         LockAllDragPoints(false);
 
         InternalGeneratePuzzleRobust();
@@ -194,27 +169,23 @@ public class UIPathPuzzleGenerator : MonoBehaviour
         if (startRunnerImmediately)
             StartRunner(keepLoops: false);
         else
-            StopRunner(); // make sure it is not moving
+            StopRunner();
 
         if (!lockNodesOnWin)
-        {
             LockAllDragPoints(false);
-        }
     }
 
     // ============================================================
-    // ✅ RUNNER CONTROL (fix: runner must not move during countdown)
+    // RUNNER CONTROL
     // ============================================================
 
     private void StartRunner(bool keepLoops)
     {
         if (pathManager == null) return;
 
-        // reset runner based on the same functions you already use
         if (keepLoops) pathManager.ResetRunnerKeepLoops();
         else pathManager.ResetRunner();
 
-        // if pathManager component was disabled by StopRunner, re-enable it
         if (!pathManager.enabled) pathManager.enabled = true;
     }
 
@@ -222,19 +193,16 @@ public class UIPathPuzzleGenerator : MonoBehaviour
     {
         if (pathManager == null) return;
 
-        // Most runner movement is driven by UIPathManager Update/coroutines.
-        // Disabling it is the safest "freeze runner" without touching Time.timeScale.
         if (pathManager.enabled)
             pathManager.enabled = false;
     }
 
     // ============================================================
-    // ✅ COUNTDOWN GATE (freeze EVERYTHING until done)
+    // COUNTDOWN GATE
     // ============================================================
 
     private void BeginCountdownThenStartRunner(bool keepLoops)
     {
-        // cancel old countdown if something retriggers generation
         if (_countdownCo != null)
         {
             StopCoroutine(_countdownCo);
@@ -246,14 +214,12 @@ public class UIPathPuzzleGenerator : MonoBehaviour
 
     private IEnumerator CountdownThenUnlockRoutine(bool keepLoops)
     {
-        // freeze input + dragging + runner
         SetInputLocked(true);
         StopRunner();
         LockAllDragPoints(true);
 
         if (countdownRoot == null || countdownText == null)
         {
-            // no UI assigned -> just unlock & start
             LockAllDragPoints(false);
             SetInputLocked(false);
             StartRunner(keepLoops);
@@ -263,29 +229,24 @@ public class UIPathPuzzleGenerator : MonoBehaviour
         countdownRoot.SetActive(true);
         ForceEnableTree(countdownRoot);
 
-        // animate TEXT ONLY
         var cg = countdownText.GetComponent<CanvasGroup>();
         if (cg == null) cg = countdownText.gameObject.AddComponent<CanvasGroup>();
         var rt = countdownText.rectTransform;
 
-        // 3,2,1
         for (int n = 3; n >= 1; n--)
         {
             countdownText.text = n.ToString();
             yield return AnimateOverlayInOut(cg, rt, countdownStepSeconds);
         }
 
-        // START
         countdownText.text = string.IsNullOrWhiteSpace(countdownStartText) ? "START" : countdownStartText;
         yield return AnimateOverlayInOut(cg, rt, Mathf.Max(0.05f, countdownStartHoldSeconds));
 
         countdownRoot.SetActive(false);
 
-        // unlock nodes + input
         LockAllDragPoints(false);
         SetInputLocked(false);
 
-        // now start runner
         StartRunner(keepLoops);
 
         _countdownCo = null;
@@ -297,36 +258,21 @@ public class UIPathPuzzleGenerator : MonoBehaviour
     }
 
     // ============================================================
-    // ✅ FINAL WIN (after required loops)
+    // FINAL WIN
+    // IMPORTANT:
+    // UIPathManager now owns the results flow and delayed return.
     // ============================================================
 
     private void HandlePuzzleSolved()
     {
         if (_won) return;
         _won = true;
-        StartCoroutine(WinThenReturnRoutine());
-    }
 
-    private IEnumerator WinThenReturnRoutine()
-    {
-        // hard stop runner + input immediately
         SetInputLocked(true);
         StopRunner();
 
         if (lockNodesOnWin)
             LockAllDragPoints(true);
-
-        if (winRoot)
-        {
-            winRoot.SetActive(true);
-            ForceEnableTree(winRoot);
-        }
-
-        if (winAnimator && !string.IsNullOrEmpty(winTrigger))
-        {
-            try { winAnimator.ResetTrigger(winTrigger); } catch { }
-            try { winAnimator.SetTrigger(winTrigger); } catch { }
-        }
 
         if (setObjectiveWinOnReturn && ObjectiveManager.Instance != null)
         {
@@ -336,74 +282,22 @@ public class UIPathPuzzleGenerator : MonoBehaviour
                 ObjectiveManager.Instance.CompleteCurrentObjective();
         }
 
-        yield return new WaitForSecondsRealtime(Mathf.Max(0f, winHoldSeconds));
-
-        // finish overlay before returning
-        if (finishRoot != null && finishText != null)
-            yield return StartCoroutine(FinishOverlayRoutine());
-
         if (forceUnpauseOnReturn)
         {
             Time.timeScale = 1f;
             AudioListener.pause = false;
         }
 
-        // ✅ NEW: HUB MENU RETURN HAS PRIORITY (does not affect story flow)
-        if (HubMinigameReturnContext.hasData && !string.IsNullOrWhiteSpace(HubMinigameReturnContext.returnSceneName))
-        {
-            HubMinigameReturnContext.ReturnToWorld();
-            yield break;
-        }
-
-        // ✅ EXISTING: Story progression return
-        if (MinigameReturnContext.hasData && !string.IsNullOrWhiteSpace(MinigameReturnContext.returnSceneName))
-        {
-            MinigameReturnContext.ReturnToWorld();
-            yield break;
-        }
-
-        // ✅ SAFETY: fallback
-        if (!string.IsNullOrWhiteSpace(fallbackReturnSceneName))
-        {
-            SceneManager.LoadScene(fallbackReturnSceneName, LoadSceneMode.Single);
-            yield break;
-        }
-
-        Debug.LogError("[UIPathPuzzleGenerator] RETURN FAILED: No HubMinigameReturnContext, no MinigameReturnContext, and no fallbackReturnSceneName set.");
+        // DO NOT return here.
+        // UIPathManager handles finish overlay, results panel, wait timer, and early return.
     }
 
     // ============================================================
-    // Finish overlay (text-only ease)
-    // ============================================================
-
-    private IEnumerator FinishOverlayRoutine()
-    {
-        if (finishRoot == null || finishText == null) yield break;
-
-        finishRoot.SetActive(true);
-        ForceEnableTree(finishRoot);
-
-        var cg = finishText.GetComponent<CanvasGroup>();
-        if (cg == null) cg = finishText.gameObject.AddComponent<CanvasGroup>();
-        var rt = finishText.rectTransform;
-
-        finishText.text = string.IsNullOrWhiteSpace(finishMessage) ? "FINISHED!" : finishMessage;
-
-        yield return AnimateOverlayInOut(cg, rt, Mathf.Max(0.05f, finishHoldSeconds));
-
-        finishRoot.SetActive(false);
-    }
-
-    // ============================================================
-    // ✅ ANIMATION PORTION (UPDATED ONLY)
-    // - Uses TEXT’s real baseScale (not Vector3.one)
-    // - Adds a small “settle” after the pop so it feels alive
-    // - Unscaled time, same as your GalleryGame feel
+    // ANIMATION
     // ============================================================
 
     private IEnumerator AnimateOverlayInOut(CanvasGroup cg, RectTransform rt, float holdSeconds)
     {
-        // cache the REAL scale of the text object
         Vector3 baseScale = (rt != null) ? rt.localScale : Vector3.one;
 
         float inDur = 0.20f;
@@ -446,7 +340,7 @@ public class UIPathPuzzleGenerator : MonoBehaviour
     }
 
     // ============================================================
-    // Helpers (your original logic)
+    // Helpers
     // ============================================================
 
     private void LockAllDragPoints(bool locked)
@@ -507,22 +401,36 @@ public class UIPathPuzzleGenerator : MonoBehaviour
         firstDraggableIndex = Mathf.Clamp(firstDraggableIndex, 1, controlPoints.Length - 2);
         lastIndex = Mathf.Clamp(lastIndex, firstDraggableIndex, controlPoints.Length - 2);
 
-        int maxReasonable = Mathf.Clamp((lastIndex - firstDraggableIndex + 2), 2, 6);
-        int minCP = Mathf.Clamp(minCheckpoints, 1, 10);
-        int maxCP = Mathf.Clamp(maxCheckpoints, minCP, 10);
-        maxCP = Mathf.Min(maxCP, maxReasonable);
+        int configuredMin = Mathf.Max(1, minCheckpoints);
+        int configuredMax = Mathf.Max(configuredMin, maxCheckpoints);
 
         for (int attempt = 0; attempt < Mathf.Max(1, maxFullGenerateAttempts); attempt++)
         {
-            int checkpointCount = UnityEngine.Random.Range(minCP, maxCP + 1);
-
             RandomizeMiddleNodesSolution(firstDraggableIndex, lastIndex);
-
             pathManager.RebuildPath();
 
-            var checkpoints = BuildCheckpointsAlongCurrentPathRobust(checkpointCount);
+            List<Vector2> pts = new List<Vector2>(pathManager.SampledPoints);
+            if (pts.Count < 5)
+                continue;
 
-            if (checkpoints == null || checkpoints.Length == 0)
+            int minIndex = 1;
+            int maxIndex = pts.Count - 2;
+            int usablePathPoints = Mathf.Max(0, maxIndex - minIndex + 1);
+
+            if (usablePathPoints <= 0)
+                continue;
+
+            int pathSafeMax = Mathf.Min(configuredMax, usablePathPoints);
+
+            if (pathSafeMax < configuredMin)
+                continue;
+
+            // TRUE random count every generation between min and max
+            int requestedCheckpointCount = UnityEngine.Random.Range(configuredMin, pathSafeMax + 1);
+
+            UICheckpoint[] checkpoints = BuildCheckpointsAlongCurrentPathRobust(requestedCheckpointCount, configuredMin);
+
+            if (checkpoints == null || checkpoints.Length < configuredMin)
                 continue;
 
             pathManager.checkpoints = checkpoints;
@@ -535,11 +443,10 @@ public class UIPathPuzzleGenerator : MonoBehaviour
             ScrambleMiddleNodesAwayFromSolution(firstDraggableIndex, lastIndex, checkpoints);
 
             pathManager.RebuildPath();
-
             return;
         }
 
-        Debug.LogError("[UIPathPuzzleGenerator] Failed to generate a safe puzzle after many attempts. Consider reducing minCheckpointSpacing or checkpointCount range.");
+        Debug.LogError("[UIPathPuzzleGenerator] Failed to generate a safe puzzle after many attempts. Consider reducing minCheckpointSpacing, increasing path length, or increasing samplesPerSegment.");
     }
 
     private void RandomizeMiddleNodesSolution(int firstIndex, int lastIndex)
@@ -556,7 +463,7 @@ public class UIPathPuzzleGenerator : MonoBehaviour
         }
     }
 
-    private UICheckpoint[] BuildCheckpointsAlongCurrentPathRobust(int checkpointCount)
+    private UICheckpoint[] BuildCheckpointsAlongCurrentPathRobust(int checkpointCount, int minimumAllowed)
     {
         if (pathManager.checkpoints != null)
         {
@@ -573,33 +480,55 @@ public class UIPathPuzzleGenerator : MonoBehaviour
 
         int minIndex = 1;
         int maxIndex = pts.Count - 2;
+        int usable = maxIndex - minIndex + 1;
 
-        int usable = (maxIndex - minIndex + 1);
-        if (usable <= checkpointCount)
-            checkpointCount = Mathf.Max(1, usable - 1);
+        if (usable <= 0)
+            return Array.Empty<UICheckpoint>();
 
-        for (int attempt = 0; attempt < Mathf.Max(1, maxCheckpointPickAttempts); attempt++)
+        int safeRequestedCount = Mathf.Clamp(checkpointCount, 1, usable);
+        int safeMinimumAllowed = Mathf.Clamp(minimumAllowed, 1, safeRequestedCount);
+
+        // Try requested count first, then only step down to the configured minimum
+        for (int currentCount = safeRequestedCount; currentCount >= safeMinimumAllowed; currentCount--)
         {
-            int[] indices = PickOrderedIndices(minIndex, maxIndex, checkpointCount);
-
-            if (!ValidateIndexSpacingByDistance(pts, indices, minCheckpointSpacing))
-                continue;
-
-            UICheckpoint[] cps = new UICheckpoint[checkpointCount];
-            for (int i = 0; i < checkpointCount; i++)
+            for (int attempt = 0; attempt < Mathf.Max(1, maxCheckpointPickAttempts); attempt++)
             {
-                Vector2 pos = pts[indices[i]];
+                int[] indices = PickOrderedIndices(minIndex, maxIndex, currentCount);
 
-                RectTransform cpRT = Instantiate(checkpointPrefab, panelRect);
-                cpRT.anchoredPosition = pos;
+                if (!ValidateIndexSpacingByDistance(pts, indices, minCheckpointSpacing))
+                    continue;
 
-                UICheckpoint cp = cpRT.GetComponent<UICheckpoint>();
-                cp.orderIndex = i;
-                cp.radius = checkpointRadius;
-                cps[i] = cp;
+                UICheckpoint[] cps = new UICheckpoint[currentCount];
+
+                for (int i = 0; i < currentCount; i++)
+                {
+                    Vector2 pos = pts[indices[i]];
+
+                    RectTransform cpRT = Instantiate(checkpointPrefab, panelRect);
+                    cpRT.anchoredPosition = pos;
+
+                    UICheckpoint cp = cpRT.GetComponent<UICheckpoint>();
+                    if (cp == null)
+                    {
+                        Debug.LogError("[UIPathPuzzleGenerator] checkpointPrefab is missing UICheckpoint component.");
+                        Destroy(cpRT.gameObject);
+
+                        for (int k = 0; k < i; k++)
+                        {
+                            if (cps[k] != null)
+                                Destroy(cps[k].gameObject);
+                        }
+
+                        return Array.Empty<UICheckpoint>();
+                    }
+
+                    cp.orderIndex = i;
+                    cp.radius = checkpointRadius;
+                    cps[i] = cp;
+                }
+
+                return cps;
             }
-
-            return cps;
         }
 
         return null;

@@ -94,6 +94,11 @@
       "question": "How does the locking feature help players understand Selection Sort?",
       "choices": ["It shows that once a card is correct, it stays there", "It hides wrong answers", "It makes the game faster", "It mixes the remaining cards"],
       "correctIndex": 0
+    },
+    {
+      "question": "Why are the cards not locked at the start of the game? ",
+      "choices": ["Because their correct spots are not known yet", "Because the cards are hidden", "Because the numbers will change ", "Because the timer has not started "],
+      "correctIndex": 0
     }
   ]
 }

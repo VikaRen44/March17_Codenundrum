@@ -50,25 +50,21 @@ public class UIManager_Intro : MonoBehaviour
     public TextMeshProUGUI round3Text;
 
     [Header("Summary Rows")]
-
     public CanvasGroup round1Row;
     public CanvasGroup round2Row;
     public CanvasGroup round3Row;
     public CanvasGroup gradeRow;
 
     [Header("Summary Stars")]
-
     public Image[] round1Stars;
     public Image[] round2Stars;
     public Image[] round3Stars;
 
     [Header("Star Sprites")]
-
     public Sprite filledStar;
     public Sprite emptyStar;
 
     [Header("Grade Display")]
-
     public Image gradeImage;
     public Sprite gradeA;
     public Sprite gradeB;
@@ -87,9 +83,6 @@ public class UIManager_Intro : MonoBehaviour
     [Header("Swap Animation")]
     public float swapAnimDuration = 0.28f;
 
-    //[Header("Completion UI")]
-    //public GameObject completionPanel;
-
     [Header("UI Root")]
     public Canvas mainCanvas;
 
@@ -105,12 +98,19 @@ public class UIManager_Intro : MonoBehaviour
     [Header("Proceed UI")]
     public GameObject proceedPanel;
 
+    [Header("Hub Return Proceed UI (shown only if launched from HubMinigameNavigatorUI)")]
+    public GameObject hubReturnProceedPanel;
+
+    [Header("Story / Return Defaults")]
+    public string storyProceedSceneName = "03_Faith_PostMinHeapDialogue";
+    public string fallbackHubSceneName = "04_Gamehub";
+    public bool fallbackHubForceWhiteFade = true;
+
     [Header("Game Over UI")]
     public CanvasGroup timeUpPanel;
     public float timeUpFadeDuration = 0.4f;
 
     [Header("Lose Panel Stats")]
-
     public TextMeshProUGUI loseRound1Time;
     public TextMeshProUGUI loseRound2Time;
     public TextMeshProUGUI loseRound3Time;
@@ -146,8 +146,8 @@ public class UIManager_Intro : MonoBehaviour
     public float correctFlashDuration = 0.35f;
 
     [Header("Heap Focus Colors")]
-    public Color parentNodeColor = new Color(1f,0.75f,0.3f);
-    public Color childNodeColor = new Color(0.6f,1f,0.6f);
+    public Color parentNodeColor = new Color(1f, 0.75f, 0.3f);
+    public Color childNodeColor = new Color(0.6f, 1f, 0.6f);
 
     [Header("Heap Connections")]
     public HeapConnectionRenderer connectionRenderer;
@@ -160,7 +160,11 @@ public class UIManager_Intro : MonoBehaviour
     public float shakeDuration = 0.5f;
     public float shakeStrength = 10f;
 
-    //ROUNDS
+    [Header("Saved Score Key")]
+    [Tooltip("Overall saved key for this full Chapter 2 heap minigame.")]
+    public string overallScoreKey = "CH2_MINHEAP";
+
+    // ROUNDS
     public float[] roundTimeLimits = { 120f, 120f, 240f };
     private float[] roundCompletionTimes = new float[3];
     private int[] roundStars = new int[3];
@@ -213,7 +217,6 @@ public class UIManager_Intro : MonoBehaviour
 
     void Start()
     {
-    
         if (statusText != null)
             originalStatusColor = statusText.color;
 
@@ -225,22 +228,24 @@ public class UIManager_Intro : MonoBehaviour
             timeUpPanel.gameObject.SetActive(true);
         }
 
-        // Start screen fully black so the fade-in can play when player presses Play
+        if (proceedPanel != null)
+            proceedPanel.SetActive(false);
+
+        if (hubReturnProceedPanel != null)
+            hubReturnProceedPanel.SetActive(false);
+
         if (fadeOverlay != null)
             fadeOverlay.color = new Color(0f, 0f, 0f, 1f);
 
-        // Check if tutorial was already shown
         if (PlayerPrefs.GetInt("IntroHeapTutorialShown", 0) == 0)
         {
             ShowInstructions();
         }
         else
         {
-            // Skip tutorial and start game immediately
             HideInstructions();
         }
 
-        // Reset state
         heapIsComplete = false;
 
         if (summaryPanel != null)
@@ -256,25 +261,19 @@ public class UIManager_Intro : MonoBehaviour
 
             summaryPanel.SetActive(false);
         }
-
     }
 
     public void OnPressPlay()
     {
-
         PlayerPrefs.SetInt("IntroHeapTutorialShown", 1);
         PlayerPrefs.Save();
 
         HideInstructions();
-
         StartIntroGame();
     }
 
     void Update()
     {
-        float baseScale = heapSize > 7 ? 0.82f : 1f;
-
-        // smooth reset of scale
         foreach (RectTransform rect in _nodeRects)
         {
             rect.localScale = Vector3.Lerp(rect.localScale, Vector3.one, Time.deltaTime * focusSpeed);
@@ -289,7 +288,7 @@ public class UIManager_Intro : MonoBehaviour
             return;
         }
 
-        int pick = Random.Range(0, 3);
+        int pick = UnityEngine.Random.Range(0, 3);
         currentContentType = (DisplayContentType)pick;
     }
 
@@ -391,7 +390,7 @@ public class UIManager_Intro : MonoBehaviour
 
         center.y += 170f;
         center.x -= 15f;
-        
+
         focusGlowPanel.anchoredPosition = center;
         focusGlowPanel.sizeDelta = new Vector2(width, height);
     }
@@ -401,15 +400,9 @@ public class UIManager_Intro : MonoBehaviour
         for (int heapIndex = 0; heapIndex < heapSize; heapIndex++)
         {
             int uiIndex = _uiIndexAtHeapIndex[heapIndex];
-
-            //float scale = heapSize > 7 ? 0.82f : 1f;
-            //_nodeRects[uiIndex].localScale = Vector3.one * scale;
-
-            //_nodeRects[uiIndex].anchoredPosition = GetNodePosition(heapIndex);
             _nodeTexts[uiIndex].text = FormatDisplayValue(heapManager.heap[heapIndex]);
         }
 
-        // Draw the connections AFTER nodes are positioned
         if (connectionRenderer != null)
         {
             connectionRenderer.DrawConnections(
@@ -508,7 +501,6 @@ public class UIManager_Intro : MonoBehaviour
 
         _nodeButtons[parentUI].interactable = true;
         _nodeButtons[parentUI].onClick.AddListener(() => OnNodeClicked(currentParent));
-
     }
 
     void FocusNode(int heapIndex)
@@ -523,9 +515,8 @@ public class UIManager_Intro : MonoBehaviour
 
     void OnNodeClicked(int index)
     {
-        
         if (_isSwapping || _isFeedbackPlaying)
-        return;
+            return;
 
         int left = 2 * currentParent + 1;
         int right = 2 * currentParent + 2;
@@ -573,7 +564,6 @@ public class UIManager_Intro : MonoBehaviour
 
             if (gameTimer != null)
                 gameTimer.RegisterMistake();
-
         }
         else
         {
@@ -585,7 +575,6 @@ public class UIManager_Intro : MonoBehaviour
 
             if (gameTimer != null)
                 gameTimer.RegisterMistake();
-
         }
     }
 
@@ -673,7 +662,6 @@ public class UIManager_Intro : MonoBehaviour
 
     IEnumerator ShakeNode(RectTransform rect, int uiIndex)
     {
-
         _isFeedbackPlaying = true;
 
         Vector2 start = rect.anchoredPosition;
@@ -687,8 +675,8 @@ public class UIManager_Intro : MonoBehaviour
             elapsed += Time.deltaTime;
 
             rect.anchoredPosition = start + new Vector2(
-                Random.Range(-shakeStrength, shakeStrength),
-                Random.Range(-shakeStrength, shakeStrength)
+                UnityEngine.Random.Range(-shakeStrength, shakeStrength),
+                UnityEngine.Random.Range(-shakeStrength, shakeStrength)
             );
 
             yield return null;
@@ -786,7 +774,6 @@ public class UIManager_Intro : MonoBehaviour
     {
         _isFeedbackPlaying = true;
 
-        // Restore visibility of all nodes before glow animation
         for (int i = 0; i < heapSize; i++)
         {
             int ui = _uiIndexAtHeapIndex[i];
@@ -813,7 +800,6 @@ public class UIManager_Intro : MonoBehaviour
         float fadeDuration = 0.15f;
         float t = 0f;
 
-        // Fade in glow
         while (t < fadeDuration)
         {
             t += Time.deltaTime;
@@ -834,7 +820,6 @@ public class UIManager_Intro : MonoBehaviour
 
         yield return new WaitForSeconds(completionGlowDuration);
 
-        // Return to normal scale but keep completed color
         for (int i = 0; i < heapSize; i++)
         {
             int ui = _uiIndexAtHeapIndex[i];
@@ -895,7 +880,6 @@ public class UIManager_Intro : MonoBehaviour
 
     IEnumerator RoundTransition()
     {
-       
         if (roundTransitionPanel == null)
             yield break;
 
@@ -908,7 +892,6 @@ public class UIManager_Intro : MonoBehaviour
                "Preparing Round " + currentPhase;
         }
 
-        // Fade in
         float t = 0f;
 
         while (t < roundTransitionFade)
@@ -922,7 +905,6 @@ public class UIManager_Intro : MonoBehaviour
 
         yield return new WaitForSeconds(0.9f);
 
-        // Fade out
         t = 0f;
 
         while (t < roundTransitionFade)
@@ -945,8 +927,6 @@ public class UIManager_Intro : MonoBehaviour
 
         gameTimer.StopTimer();
 
-        float timeUsed = gameTimer.timeLimit - gameTimer.GetRemainingTime();
-
         UpdateLosePanelStats();
 
         float t = 0f;
@@ -956,7 +936,6 @@ public class UIManager_Intro : MonoBehaviour
             t += Time.deltaTime;
 
             float alpha = Mathf.Lerp(0f, 1f, t / timeUpFadeDuration);
-
             timeUpPanel.alpha = alpha;
 
             yield return null;
@@ -1028,18 +1007,11 @@ public class UIManager_Intro : MonoBehaviour
 
         float remainingTime = gameTimer.GetRemainingTime();
         float totalTime = gameTimer.timeLimit;
-
         float completionTime = totalTime - remainingTime;
 
         roundCompletionTimes[currentPhase - 1] = completionTime;
-
         roundScores[currentPhase - 1] = (remainingTime / totalTime) * 100f;
-
-        roundStars[currentPhase - 1] = CalculateStars(
-            completionTime,
-            totalTime
-        );
-
+        roundStars[currentPhase - 1] = CalculateStars(completionTime, totalTime);
         roundMistakes[currentPhase - 1] = gameTimer.mistakeCount;
 
         ShowStatus("Great work! The boxes are now perfectly stacked.", 3f);
@@ -1054,9 +1026,7 @@ public class UIManager_Intro : MonoBehaviour
         yield return new WaitForSeconds(.5f);
 
         if (completionPanel != null)
-        {
             yield return StartCoroutine(ShowCompletion());
-        }
 
         while (Keyboard.current == null || !Keyboard.current.eKey.wasPressedThisFrame)
             yield return null;
@@ -1068,8 +1038,7 @@ public class UIManager_Intro : MonoBehaviour
             completionPanel.blocksRaycasts = false;
         }
 
-        if (proceedPanel != null)
-            proceedPanel.SetActive(true);
+        ShowProceedPanelForCurrentLaunch();
     }
 
     IEnumerator ShowCompletion()
@@ -1089,25 +1058,20 @@ public class UIManager_Intro : MonoBehaviour
 
         textsDisplay.alpha = 0;
         completionPanel.alpha = 1;
-
         completionPanel.interactable = true;
         completionPanel.blocksRaycasts = true;
     }
 
     IEnumerator HeapWinSequence()
     {
-
         yield return StartCoroutine(PlayHeapCompletionGlow());
-
-        yield return StartCoroutine(PlayWinFlash());    
-
+        yield return StartCoroutine(PlayWinFlash());
         StartCoroutine(ShowCompletionThenProceed());
     }
 
     void UpdatePhaseText()
     {
         if (phaseText == null) return;
-
         phaseText.text = "Round " + currentPhase + " / " + totalPhases;
     }
 
@@ -1138,30 +1102,24 @@ public class UIManager_Intro : MonoBehaviour
         switch (currentContentType)
         {
             case DisplayContentType.WeightKg:
-
                 if (leftExists || rightExists)
                     baseInstructionText = "Which box should go above " + parentDisplay + "? Choose the lightest box.";
                 else
                     baseInstructionText = "Check if " + parentDisplay + " is already in the correct place.";
-
                 break;
 
             case DisplayContentType.StorageHours:
-
                 if (leftExists || rightExists)
                     baseInstructionText = "Which box should go above " + parentDisplay + "? Choose the shortest storage time.";
                 else
                     baseInstructionText = "Check if " + parentDisplay + " is already in the correct place.";
-
                 break;
 
             default:
-
                 if (leftExists || rightExists)
                     baseInstructionText = "Which box should go above " + parentDisplay + "? Choose the smallest number.";
                 else
                     baseInstructionText = "Check if " + parentDisplay + " is already in the correct place.";
-
                 break;
         }
 
@@ -1190,16 +1148,13 @@ public class UIManager_Intro : MonoBehaviour
     IEnumerator DelayedStatusRoutine(float delay)
     {
         yield return new WaitForSeconds(delay);
-
         UpdateStatus();
     }
 
     IEnumerator StatusRoutine(string message, float duration)
     {
         statusText.text = message;
-
         yield return new WaitForSeconds(duration);
-
         statusText.text = baseInstructionText;
     }
 
@@ -1209,43 +1164,54 @@ public class UIManager_Intro : MonoBehaviour
             return;
 
         GameObject popup = Instantiate(penaltyPopupPrefab, mainCanvas.transform);
-
         RectTransform popupRect = popup.GetComponent<RectTransform>();
 
         Vector3 worldPos = node.position;
-
         popupRect.position = worldPos + new Vector3(0f, 80f, 0f);
 
         PenaltyPopup popupScript = popup.GetComponent<PenaltyPopup>();
-
         if (popupScript != null && gameTimer != null)
             popupScript.SetText("-" + gameTimer.mistakePenalty + "s");
     }
 
     public void OnAskFaith()
     {
-        SceneManager.LoadScene("03_Faith_PostMinHeapDialogue");
+        if (ShouldShowHubReturnProceed())
+        {
+            ReturnToHubFromNavigator();
+            return;
+        }
+
+        HubMinigameReturnContext.Clear();
+        SceneManager.LoadScene(storyProceedSceneName);
+    }
+
+    public void OnContinueStory()
+    {
+        HideAllProceedPanels();
+        HubMinigameReturnContext.Clear();
+        SceneManager.LoadScene(storyProceedSceneName);
+    }
+
+    public void OnReturnToHub()
+    {
+        HideAllProceedPanels();
+        ReturnToHubFromNavigator();
     }
 
     IEnumerator StartNextPhase()
     {
         if (textsDisplay != null)
-        {
             textsDisplay.alpha = 1;
-        }
 
         yield return StartCoroutine(RoundTransition());
 
-
-        // reset state
         heapIsComplete = false;
-
-        // randomize content type again
         SelectRandomContentType();
 
         int nodeCount = nodesPerRound[currentPhase - 1];
-
         int maxExclusive = Mathf.Max(minRandomValue + 1, maxRandomValue + 1);
+
         heapManager.GenerateRandomHeap(nodeCount, minRandomValue, maxExclusive);
 
         heapSize = heapManager.heap.Count;
@@ -1254,10 +1220,7 @@ public class UIManager_Intro : MonoBehaviour
         BuildUIOnce(heapSize);
 
         if (focusGlowPanel != null)
-        {
             focusGlowPanel.gameObject.SetActive(true);
-        }
-            
 
         RefreshUI();
         UpdateStatus();
@@ -1279,12 +1242,10 @@ public class UIManager_Intro : MonoBehaviour
         }
 
         if (textsDisplay != null)
-        {
             textsDisplay.alpha = 1;
-        }
 
-        if (proceedPanel != null)
-            proceedPanel.SetActive(false);
+        HideAllProceedPanels();
+        HubMinigameReturnContext.Clear();
 
         if (timeUpPanel != null)
         {
@@ -1294,7 +1255,6 @@ public class UIManager_Intro : MonoBehaviour
         }
 
         heapIsComplete = false;
-
         StartIntroGame();
     }
 
@@ -1308,7 +1268,6 @@ public class UIManager_Intro : MonoBehaviour
         }
 
         heapIsComplete = false;
-
         StartCoroutine(StartNextPhase());
     }
 
@@ -1339,10 +1298,8 @@ public class UIManager_Intro : MonoBehaviour
     {
         gameTimer.StopTimer();
 
-        // play win animations FIRST
         yield return StartCoroutine(PlayHeapCompletionGlow());
         yield return StartCoroutine(PlayWinFlash());
-
         yield return StartCoroutine(ShowCompletion());
 
         while (Keyboard.current == null || !Keyboard.current.eKey.wasPressedThisFrame)
@@ -1403,11 +1360,10 @@ public class UIManager_Intro : MonoBehaviour
         SetGradeSprite(minigameScore);
 
         if (Chapter2ScoreManager.Instance != null)
-        {
             Chapter2ScoreManager.Instance.minHeapScore = minigameScore;
-        }
 
-        // prepare grade animation BEFORE showing row
+        SaveOverallChapter2Score();
+
         if (gradeImage != null)
         {
             RectTransform rect = gradeImage.GetComponent<RectTransform>();
@@ -1415,11 +1371,8 @@ public class UIManager_Intro : MonoBehaviour
         }
 
         yield return new WaitForSeconds(0.4f);
-
         yield return StartCoroutine(FadeRow(gradeRow));
-
         yield return new WaitForSeconds(0.1f);
-
         yield return StartCoroutine(PopGrade());
     }
 
@@ -1450,9 +1403,7 @@ public class UIManager_Intro : MonoBehaviour
             yield return null;
 
         yield return StartCoroutine(FadeOutSummary());
-
-        if (proceedPanel != null)
-            proceedPanel.SetActive(true);
+        ShowProceedPanelForCurrentLaunch();
     }
 
     IEnumerator FadeInSummary()
@@ -1496,7 +1447,6 @@ public class UIManager_Intro : MonoBehaviour
         }
 
         cg.alpha = 0;
-
         summaryPanel.SetActive(false);
     }
 
@@ -1546,8 +1496,7 @@ public class UIManager_Intro : MonoBehaviour
             }
 
             stars[i].transform.localScale = Vector3.one;
-
-            yield return new WaitForSeconds(0.2f); // star delay
+            yield return new WaitForSeconds(0.2f);
         }
     }
 
@@ -1575,7 +1524,6 @@ public class UIManager_Intro : MonoBehaviour
             yield break;
 
         RectTransform rect = gradeImage.GetComponent<RectTransform>();
-
         rect.localScale = Vector3.zero;
 
         float t = 0;
@@ -1586,18 +1534,125 @@ public class UIManager_Intro : MonoBehaviour
             t += Time.deltaTime;
 
             float progress = t / duration;
-
-            // EaseOutBack style bounce
             float c1 = 1.70158f;
             float c3 = c1 + 1f;
             float scale = 1 + c3 * Mathf.Pow(progress - 1, 3) + c1 * Mathf.Pow(progress - 1, 2);
 
             rect.localScale = Vector3.one * scale;
-
             yield return null;
         }
 
         rect.localScale = Vector3.one;
     }
 
+    // =========================================================
+    // Chapter 2 overall score saving helpers
+    // =========================================================
+
+    private float CalculateAverageRoundStars()
+    {
+        int total = 0;
+        int count = 0;
+
+        for (int i = 0; i < roundStars.Length; i++)
+        {
+            if (roundStars[i] > 0)
+            {
+                total += roundStars[i];
+                count++;
+            }
+        }
+
+        if (count <= 0)
+            return 0f;
+
+        return (float)total / count;
+    }
+
+    private int CalculateDisplayStarsFromAverage()
+    {
+        float avg = CalculateAverageRoundStars();
+
+        if (avg <= 0f)
+            return 0;
+
+        return Mathf.Clamp(Mathf.RoundToInt(avg), 1, 3);
+    }
+
+    private void SaveOverallChapter2Score()
+    {
+        if (string.IsNullOrWhiteSpace(overallScoreKey))
+            return;
+
+        MinigameScoreManager.EnsureInstance();
+
+        if (MinigameScoreManager.Instance == null)
+            return;
+
+        int displayStars = CalculateDisplayStarsFromAverage();
+        float storedValue = Mathf.Max(0f, minigameScore);
+
+        MinigameScoreManager.Instance.RecordResult(overallScoreKey, displayStars, storedValue);
+
+        Debug.Log($"[UIManager_Intro] Saved Chapter 2 overall result key='{overallScoreKey}' stars={displayStars} score={storedValue:0.0}");
+    }
+
+    // =========================================================
+    // Proceed routing based on HubMinigameNavigatorUI launch
+    // =========================================================
+
+    private void ShowProceedPanelForCurrentLaunch()
+    {
+        HideAllProceedPanels();
+
+        if (ShouldShowHubReturnProceed())
+        {
+            if (hubReturnProceedPanel != null)
+                hubReturnProceedPanel.SetActive(true);
+            else if (proceedPanel != null)
+                proceedPanel.SetActive(true);
+        }
+        else
+        {
+            if (proceedPanel != null)
+                proceedPanel.SetActive(true);
+        }
+    }
+
+    private void HideAllProceedPanels()
+    {
+        if (proceedPanel != null)
+            proceedPanel.SetActive(false);
+
+        if (hubReturnProceedPanel != null)
+            hubReturnProceedPanel.SetActive(false);
+    }
+
+    private bool ShouldShowHubReturnProceed()
+    {
+        return HubMinigameReturnContext.hasData &&
+               !string.IsNullOrWhiteSpace(HubMinigameReturnContext.returnSceneName);
+    }
+
+    private void ReturnToHubFromNavigator()
+    {
+        if (HubMinigameReturnContext.hasData &&
+            !string.IsNullOrWhiteSpace(HubMinigameReturnContext.returnSceneName))
+        {
+            HubMinigameReturnContext.ReturnToWorld();
+            return;
+        }
+
+        if (SceneTransition.Instance != null)
+        {
+            if (fallbackHubForceWhiteFade)
+                SceneTransition.Instance.LoadSceneWhite(fallbackHubSceneName);
+            else
+                SceneTransition.Instance.LoadScene(fallbackHubSceneName);
+        }
+        else
+        {
+            SceneManager.LoadScene(fallbackHubSceneName);
+        }
+    }
 }

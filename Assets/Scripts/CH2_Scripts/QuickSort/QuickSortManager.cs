@@ -38,7 +38,6 @@ public class QuickSortManager : MonoBehaviour
     public TextMeshProUGUI roundText;
 
     [Header("Round Scoring")]
-
     public float[] roundTimeLimits = { 120f, 120f, 240f };
 
     private float[] roundCompletionTimes = new float[3];
@@ -47,6 +46,10 @@ public class QuickSortManager : MonoBehaviour
     private float[] roundScores = new float[3];
 
     private float minigameScore;
+
+    [Header("Saved Score Key")]
+    [Tooltip("Overall saved key for this full QuickSort minigame.")]
+    public string overallScoreKey = "CH2_QUICKSORT";
 
     [Header("Round Transition")]
     public CanvasGroup roundTransitionPanel;
@@ -82,7 +85,6 @@ public class QuickSortManager : MonoBehaviour
     public float fadeDuration = 0.5f;
 
     [Header("Lose Panel Stats")]
-
     public TextMeshProUGUI loseRound1Time;
     public TextMeshProUGUI loseRound2Time;
     public TextMeshProUGUI loseRound3Time;
@@ -95,8 +97,16 @@ public class QuickSortManager : MonoBehaviour
     public GameObject proceedPanel;
     public CanvasGroup proceedCanvasGroup;
 
-    [Header("Summary Panel")]
+    [Header("Hub Return Proceed UI (shown only if launched from HubMinigameNavigatorUI)")]
+    public GameObject hubReturnProceedPanel;
+    public CanvasGroup hubReturnProceedCanvasGroup;
 
+    [Header("Story / Return Defaults")]
+    public string storyProceedSceneName = "06_After_QuickSort";
+    public string fallbackHubSceneName = "04_Gamehub";
+    public bool fallbackHubForceWhiteFade = true;
+
+    [Header("Summary Panel")]
     public GameObject summaryPanel;
 
     public TextMeshProUGUI round1Text;
@@ -104,25 +114,21 @@ public class QuickSortManager : MonoBehaviour
     public TextMeshProUGUI round3Text;
 
     [Header("Summary Rows")]
-
     public CanvasGroup round1Row;
     public CanvasGroup round2Row;
     public CanvasGroup round3Row;
     public CanvasGroup gradeRow;
 
     [Header("Summary Stars")]
-
     public Image[] round1Stars;
     public Image[] round2Stars;
     public Image[] round3Stars;
 
     [Header("Star Sprites")]
-
     public Sprite filledStar;
     public Sprite emptyStar;
 
     [Header("Grade Display")]
-
     public Image gradeImage;
     public Sprite gradeA;
     public Sprite gradeB;
@@ -143,7 +149,6 @@ public class QuickSortManager : MonoBehaviour
 
     private bool sortingComplete = false;
 
-    // ✅ NEW UI STATE FLAGS
     private bool completionVisible = false;
     private bool proceedVisible = false;
     private bool sceneLoading = false;
@@ -167,12 +172,16 @@ public class QuickSortManager : MonoBehaviour
 
     private bool waitingForCompletionInput = false;
     private bool allowCompletionInput = false;
+    private bool blockProceedInput = false;
 
     public GameTimer gameTimer;
 
-    // ✅ FIX FOR REPEATED SCALE STACKING
     private Dictionary<PropItem, Vector3> originalPropScales = new Dictionary<PropItem, Vector3>();
     private HashSet<PropItem> scalingItems = new HashSet<PropItem>();
+
+    private Coroutine proceedFadeRoutine;
+    private GameObject activeProceedPanel;
+    private CanvasGroup activeProceedCanvasGroup;
 
     void Start()
     {
@@ -203,12 +212,8 @@ public class QuickSortManager : MonoBehaviour
 
         StartCoroutine(ProcessNextRange());
 
-        if (proceedCanvasGroup != null)
-        {
-            proceedCanvasGroup.alpha = 0f;
-            proceedCanvasGroup.interactable = false;
-            proceedCanvasGroup.blocksRaycasts = false;
-        }
+        InitializeProceedPanelState(proceedPanel, proceedCanvasGroup);
+        InitializeProceedPanelState(hubReturnProceedPanel, hubReturnProceedCanvasGroup);
 
         if (winFlash != null)
         {
@@ -225,9 +230,6 @@ public class QuickSortManager : MonoBehaviour
             winBackground.blocksRaycasts = false;
             winBackground.gameObject.SetActive(false);
         }
-
-        if (proceedPanel != null)
-            proceedPanel.SetActive(false);
 
         if (summaryPanel != null)
         {
@@ -246,6 +248,30 @@ public class QuickSortManager : MonoBehaviour
         UpdateRoundText();
     }
 
+    private void InitializeProceedPanelState(GameObject panel, CanvasGroup cg)
+    {
+        if (panel != null)
+            panel.SetActive(false);
+
+        if (cg != null)
+        {
+            cg.alpha = 0f;
+            cg.interactable = false;
+            cg.blocksRaycasts = false;
+        }
+    }
+
+    private CanvasGroup ResolveCanvasGroup(GameObject panel, CanvasGroup assignedCanvasGroup)
+    {
+        if (assignedCanvasGroup != null)
+            return assignedCanvasGroup;
+
+        if (panel != null)
+            return panel.GetComponent<CanvasGroup>();
+
+        return null;
+    }
+
     List<int> GenerateUniqueNumbers(int count, int min, int max)
     {
         HashSet<int> set = new HashSet<int>();
@@ -260,23 +286,16 @@ public class QuickSortManager : MonoBehaviour
 
     void Update()
     {
-
         if (!sortingComplete || Keyboard.current == null)
             return;
 
-        if (allowCompletionInput && Keyboard.current.eKey.wasPressedThisFrame)
+        if (!blockProceedInput && allowCompletionInput && Keyboard.current.eKey.wasPressedThisFrame)
         {
-            // FIRST PRESS → show Proceed Panel
             if (waitingForCompletionInput)
             {
                 waitingForCompletionInput = false;
-                ShowProceedPanel();
+                ShowProceedPanelForCurrentLaunch();
             }
-            //// SECOND PRESS → next scene
-            //else if (proceedVisible)
-            //{
-            //    ProceedToNextScene();
-            //}
         }
     }
 
@@ -287,7 +306,7 @@ public class QuickSortManager : MonoBehaviour
 
         int count = numbers.Count;
 
-        float maxWidth = 500f; // width of the mini container
+        float maxWidth = 500f;
         float spacing = maxWidth / Mathf.Max(count, 1);
 
         float size = Mathf.Clamp(spacing * 0.8f, 35f, 70f);
@@ -348,8 +367,6 @@ public class QuickSortManager : MonoBehaviour
             if (gameTimer != null)
                 gameTimer.StopTimer();
 
-            /* ================= FINAL ROUND ================= */
-
             if (currentRound == totalRounds)
             {
                 stageText.text = "Everything is in the right place. Sort Complete!";
@@ -376,8 +393,6 @@ public class QuickSortManager : MonoBehaviour
 
                 yield break;
             }
-
-            /* ================= NORMAL ROUND ================= */
 
             ShowCompletionPanel();
 
@@ -428,7 +443,7 @@ public class QuickSortManager : MonoBehaviour
     {
         int count = currentHigh - currentLow + 1;
 
-        float maxWidth = 1200f; // width of the playable row
+        float maxWidth = 1200f;
         float spacing = maxWidth / Mathf.Max(count, 1);
 
         float size = Mathf.Clamp(spacing * 0.7f, 110f, 200f);
@@ -582,7 +597,6 @@ public class QuickSortManager : MonoBehaviour
 
     void PlaceItem(PropItem item, Transform zone, List<int> targetList)
     {
-
         RectTransform rect = item.GetComponent<RectTransform>();
         rect.localScale = Vector3.one;
 
@@ -611,7 +625,6 @@ public class QuickSortManager : MonoBehaviour
 
         if (zone == leftZone)
             targetImage = leftZoneImage;
-
         else if (zone == rightZone)
             targetImage = rightZoneImage;
 
@@ -619,7 +632,6 @@ public class QuickSortManager : MonoBehaviour
             yield break;
 
         Color original = targetImage.color;
-
         targetImage.color = correctFlashColor;
 
         yield return new WaitForSeconds(flashDuration);
@@ -629,7 +641,6 @@ public class QuickSortManager : MonoBehaviour
 
     IEnumerator PartitionCompleteSequence()
     {
-
         stageText.text = "Group sorted. Moving on.";
         yield return new WaitForSeconds(1f);
 
@@ -811,7 +822,7 @@ public class QuickSortManager : MonoBehaviour
         {
             finalTimeText.text = "Completion Time: " + gameTimer.GetFormattedTime();
         }
-        
+
         StartCoroutine(FadeInCompletion());
         StartCoroutine(EnableCompletionInputDelay());
     }
@@ -965,8 +976,7 @@ public class QuickSortManager : MonoBehaviour
         if (completionCanvasGroup != null)
             completionCanvasGroup.gameObject.SetActive(false);
 
-        if (proceedPanel != null)
-            proceedPanel.SetActive(false);
+        HideAllProceedPanels();
 
         UpdateLosePanelStats();
         timeUpPanel.gameObject.SetActive(true);
@@ -992,8 +1002,7 @@ public class QuickSortManager : MonoBehaviour
 
     IEnumerator RoundTransition()
     {
-        if (proceedPanel != null)
-            proceedPanel.SetActive(false);
+        HideAllProceedPanels();
 
         if (roundTransitionPanel == null)
             yield break;
@@ -1002,13 +1011,11 @@ public class QuickSortManager : MonoBehaviour
 
         if (roundTransitionText != null)
         {
-            roundTransitionText.text =
-                "Preparing Round " + currentRound;
+            roundTransitionText.text = "Preparing Round " + currentRound;
         }
 
         float t = 0f;
 
-        // Fade in
         while (t < roundTransitionFade)
         {
             t += Time.deltaTime;
@@ -1020,7 +1027,6 @@ public class QuickSortManager : MonoBehaviour
 
         t = 0f;
 
-        // Fade out
         while (t < roundTransitionFade)
         {
             t += Time.deltaTime;
@@ -1034,19 +1040,61 @@ public class QuickSortManager : MonoBehaviour
 
     void ShowProceedPanel()
     {
-        if (proceedVisible) return;
+        ShowProceedPanelInternal(proceedPanel, ResolveCanvasGroup(proceedPanel, proceedCanvasGroup));
+    }
+
+    void ShowHubReturnProceedPanel()
+    {
+        GameObject panelToShow = hubReturnProceedPanel != null ? hubReturnProceedPanel : proceedPanel;
+        CanvasGroup canvasGroupToShow = hubReturnProceedPanel != null
+            ? ResolveCanvasGroup(hubReturnProceedPanel, hubReturnProceedCanvasGroup)
+            : ResolveCanvasGroup(proceedPanel, proceedCanvasGroup);
+
+        ShowProceedPanelInternal(panelToShow, canvasGroupToShow);
+    }
+
+    void ShowProceedPanelInternal(GameObject panel, CanvasGroup canvasGroup)
+    {
+        if (panel == null)
+            return;
+
+        if (proceedFadeRoutine != null)
+        {
+            StopCoroutine(proceedFadeRoutine);
+            proceedFadeRoutine = null;
+        }
+
+        if (activeProceedPanel != null && activeProceedPanel != panel)
+        {
+            HidePanelImmediate(activeProceedPanel, activeProceedCanvasGroup);
+        }
 
         proceedVisible = true;
-
         waitingForCompletionInput = false;
 
-        completionCanvasGroup.alpha = 0f;
-        completionCanvasGroup.interactable = false;
-        completionCanvasGroup.blocksRaycasts = false;
+        if (completionCanvasGroup != null)
+        {
+            completionCanvasGroup.alpha = 0f;
+            completionCanvasGroup.interactable = false;
+            completionCanvasGroup.blocksRaycasts = false;
+        }
 
-        proceedPanel.SetActive(true);
+        activeProceedPanel = panel;
+        activeProceedCanvasGroup = canvasGroup;
 
-        StartCoroutine(FadeInProceedPanel());
+        panel.SetActive(true);
+
+        if (canvasGroup != null)
+        {
+            canvasGroup.alpha = 0f;
+            canvasGroup.interactable = false;
+            canvasGroup.blocksRaycasts = false;
+            proceedFadeRoutine = StartCoroutine(FadeInProceedPanel(canvasGroup));
+        }
+        else
+        {
+            proceedFadeRoutine = null;
+        }
     }
 
     public void ReplayLevel()
@@ -1059,24 +1107,32 @@ public class QuickSortManager : MonoBehaviour
         SceneManager.LoadScene("07_Ending");
     }
 
-    IEnumerator FadeInProceedPanel()
+    IEnumerator FadeInProceedPanel(CanvasGroup targetCanvasGroup)
     {
+        if (targetCanvasGroup == null)
+            yield break;
+
         float elapsed = 0f;
 
-        proceedCanvasGroup.alpha = 0f;
-        proceedCanvasGroup.interactable = false;
-        proceedCanvasGroup.blocksRaycasts = false;
+        targetCanvasGroup.alpha = 0f;
+        targetCanvasGroup.interactable = false;
+        targetCanvasGroup.blocksRaycasts = false;
 
         while (elapsed < fadeDuration)
         {
+            if (targetCanvasGroup == null)
+                yield break;
+
             elapsed += Time.deltaTime;
-            proceedCanvasGroup.alpha = Mathf.Clamp01(elapsed / fadeDuration);
+            targetCanvasGroup.alpha = Mathf.Clamp01(elapsed / fadeDuration);
             yield return null;
         }
 
-        proceedCanvasGroup.alpha = 1f;
-        proceedCanvasGroup.interactable = true;
-        proceedCanvasGroup.blocksRaycasts = true;
+        targetCanvasGroup.alpha = 1f;
+        targetCanvasGroup.interactable = true;
+        targetCanvasGroup.blocksRaycasts = true;
+
+        proceedFadeRoutine = null;
     }
 
     void PrepareNextRound()
@@ -1084,7 +1140,7 @@ public class QuickSortManager : MonoBehaviour
         int count = 6;
 
         if (currentRound == 3)
-            count = 9; // harder final round
+            count = 9;
 
         numbers = GenerateUniqueNumbers(count, 1, 20);
 
@@ -1104,18 +1160,16 @@ public class QuickSortManager : MonoBehaviour
 
     void StartNextRound()
     {
-        if (proceedPanel != null)
-            proceedPanel.SetActive(false);
+        HideAllProceedPanels();
 
         sortingComplete = false;
 
-        // RESET INPUT FLAGS
         waitingForCompletionInput = false;
         allowCompletionInput = false;
         proceedVisible = false;
         completionVisible = false;
+        blockProceedInput = false;
 
-        //numbers = GenerateUniqueNumbers(6, 1, 20);
         if (gameTimer != null)
         {
             gameTimer.timeLimit = roundTimeLimits[currentRound - 1];
@@ -1123,12 +1177,11 @@ public class QuickSortManager : MonoBehaviour
             gameTimer.StartTimer();
         }
 
-
         foreach (Transform child in miniArrayContainer)
         {
             Destroy(child.gameObject);
         }
-            
+
         rangeStack.Clear();
         rangeStack.Push((0, numbers.Count - 1));
 
@@ -1147,7 +1200,6 @@ public class QuickSortManager : MonoBehaviour
         RectTransform popupRect = popup.GetComponent<RectTransform>();
 
         Vector3 worldPos = node.position;
-
         popupRect.position = worldPos + new Vector3(0f, 80f, 0f);
 
         PenaltyPopup popupScript = popup.GetComponent<PenaltyPopup>();
@@ -1161,8 +1213,20 @@ public class QuickSortManager : MonoBehaviour
         if (sceneLoading) return;
 
         sceneLoading = true;
-
         SceneManager.LoadScene("06_After_QuickSort");
+    }
+
+    public void OnContinueStory()
+    {
+        HideAllProceedPanels();
+        HubMinigameReturnContext.Clear();
+        SceneManager.LoadScene(storyProceedSceneName);
+    }
+
+    public void OnReturnToHub()
+    {
+        HideAllProceedPanels();
+        ReturnToHubFromNavigator();
     }
 
     int CalculateStars(float completionTime, float roundLimit)
@@ -1203,6 +1267,9 @@ public class QuickSortManager : MonoBehaviour
 
         while (Keyboard.current == null || !Keyboard.current.eKey.wasPressedThisFrame)
             yield return null;
+
+        blockProceedInput = true;
+        yield return new WaitForSeconds(0.2f);
 
         yield return StartCoroutine(FadeOutSummary());
 
@@ -1310,7 +1377,6 @@ public class QuickSortManager : MonoBehaviour
         }
 
         cg.alpha = 0;
-
         summaryPanel.SetActive(false);
     }
 
@@ -1375,6 +1441,8 @@ public class QuickSortManager : MonoBehaviour
             Chapter2ScoreManager.Instance.quickSortScore = minigameScore;
         }
 
+        SaveOverallQuickSortScore();
+
         if (gradeImage != null)
         {
             RectTransform rect = gradeImage.GetComponent<RectTransform>();
@@ -1413,8 +1481,7 @@ public class QuickSortManager : MonoBehaviour
             }
 
             stars[i].transform.localScale = Vector3.one;
-
-            yield return new WaitForSeconds(0.2f); // star delay
+            yield return new WaitForSeconds(0.2f);
         }
     }
 
@@ -1424,7 +1491,6 @@ public class QuickSortManager : MonoBehaviour
             yield break;
 
         RectTransform rect = gradeImage.GetComponent<RectTransform>();
-
         rect.localScale = Vector3.zero;
 
         float t = 0;
@@ -1435,14 +1501,11 @@ public class QuickSortManager : MonoBehaviour
             t += Time.deltaTime;
 
             float progress = t / duration;
-
-            // EaseOutBack style bounce
             float c1 = 1.70158f;
             float c3 = c1 + 1f;
             float scale = 1 + c3 * Mathf.Pow(progress - 1, 3) + c1 * Mathf.Pow(progress - 1, 2);
 
             rect.localScale = Vector3.one * scale;
-
             yield return null;
         }
 
@@ -1460,7 +1523,6 @@ public class QuickSortManager : MonoBehaviour
 
         sortingComplete = false;
 
-        // reset timer
         if (gameTimer != null)
         {
             gameTimer.mistakeCount = 0;
@@ -1481,13 +1543,130 @@ public class QuickSortManager : MonoBehaviour
 
     IEnumerator ShowProceedPanelDelayed()
     {
+        blockProceedInput = true;
         allowCompletionInput = false;
 
-        yield return new WaitForSeconds(0.35f); // prevents key carryover
+        yield return new WaitForSeconds(0.4f);
 
-        ShowProceedPanel();
+        ShowProceedPanelForCurrentLaunch();
 
+        yield return null;
+
+        blockProceedInput = false;
         allowCompletionInput = true;
     }
 
+    private float CalculateAverageRoundStars()
+    {
+        int total = 0;
+        int count = 0;
+
+        for (int i = 0; i < roundStars.Length; i++)
+        {
+            if (roundStars[i] > 0)
+            {
+                total += roundStars[i];
+                count++;
+            }
+        }
+
+        if (count <= 0)
+            return 0f;
+
+        return (float)total / count;
+    }
+
+    private int CalculateDisplayStarsFromAverage()
+    {
+        float avg = CalculateAverageRoundStars();
+
+        if (avg <= 0f)
+            return 0;
+
+        return Mathf.Clamp(Mathf.RoundToInt(avg), 1, 3);
+    }
+
+    private void SaveOverallQuickSortScore()
+    {
+        if (string.IsNullOrWhiteSpace(overallScoreKey))
+            return;
+
+        MinigameScoreManager.EnsureInstance();
+
+        if (MinigameScoreManager.Instance == null)
+            return;
+
+        int displayStars = CalculateDisplayStarsFromAverage();
+        float storedValue = Mathf.Max(0f, minigameScore);
+
+        MinigameScoreManager.Instance.RecordResult(overallScoreKey, displayStars, storedValue);
+
+        Debug.Log($"[QuickSortManager] Saved overall result key='{overallScoreKey}' stars={displayStars} score={storedValue:0.0}");
+    }
+
+    private void ShowProceedPanelForCurrentLaunch()
+    {
+        HideAllProceedPanels();
+
+        if (ShouldShowHubReturnProceed())
+            ShowHubReturnProceedPanel();
+        else
+            ShowProceedPanel();
+    }
+
+    private void HidePanelImmediate(GameObject panel, CanvasGroup cg)
+    {
+        if (cg != null)
+        {
+            cg.alpha = 0f;
+            cg.interactable = false;
+            cg.blocksRaycasts = false;
+        }
+
+        if (panel != null)
+            panel.SetActive(false);
+    }
+
+    private void HideAllProceedPanels()
+    {
+        if (proceedFadeRoutine != null)
+        {
+            StopCoroutine(proceedFadeRoutine);
+            proceedFadeRoutine = null;
+        }
+
+        HidePanelImmediate(proceedPanel, ResolveCanvasGroup(proceedPanel, proceedCanvasGroup));
+        HidePanelImmediate(hubReturnProceedPanel, ResolveCanvasGroup(hubReturnProceedPanel, hubReturnProceedCanvasGroup));
+
+        activeProceedPanel = null;
+        activeProceedCanvasGroup = null;
+    }
+
+    private bool ShouldShowHubReturnProceed()
+    {
+        return HubMinigameReturnContext.hasData &&
+               !string.IsNullOrWhiteSpace(HubMinigameReturnContext.returnSceneName);
+    }
+
+    private void ReturnToHubFromNavigator()
+    {
+        if (HubMinigameReturnContext.hasData &&
+            !string.IsNullOrWhiteSpace(HubMinigameReturnContext.returnSceneName))
+        {
+            HubMinigameReturnContext.ReturnToWorld();
+            return;
+        }
+
+        if (SceneTransition.Instance != null)
+        {
+            if (fallbackHubForceWhiteFade)
+                SceneTransition.Instance.LoadSceneWhite(fallbackHubSceneName);
+            else
+                SceneTransition.Instance.LoadScene(fallbackHubSceneName);
+        }
+        else
+        {
+            SceneManager.LoadScene(fallbackHubSceneName);
+        }
+    }
 }

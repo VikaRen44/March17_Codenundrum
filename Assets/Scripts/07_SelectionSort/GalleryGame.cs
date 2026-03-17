@@ -13,7 +13,6 @@ public class GalleryGame : MonoBehaviour
 
     [Header("Scene Refs")]
     public Transform portraitGridParent;
-
     public PortraitCard portraitCardPrefab;
 
     [Tooltip("Preferred: drag the PortraitCard PREFAB GameObject here (not a scene instance).")]
@@ -42,7 +41,7 @@ public class GalleryGame : MonoBehaviour
     [Tooltip("Trigger name for the win animation.")]
     public string winTrigger = "Win";
 
-    [Tooltip("How long to keep the win UI before returning.")]
+    [Tooltip("How long to keep the win UI before continuing to results flow.")]
     public float winHoldSeconds = 1.25f;
 
     [Header("Objective Update (Optional)")]
@@ -75,7 +74,7 @@ public class GalleryGame : MonoBehaviour
     public float swapDuration = 0.25f;
     public AnimationCurve swapCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
 
-    [Header("Start Countdown Gate (NEW)")]
+    [Header("Start Countdown Gate")]
     public bool enableStartCountdownGate = true;
     public GameObject countdownRoot;
     public TMP_Text countdownText;
@@ -83,19 +82,19 @@ public class GalleryGame : MonoBehaviour
     public float countdownStartHoldSeconds = 0.35f;
     public string countdownStartText = "START";
 
-    [Header("Finish Overlay (NEW)")]
+    [Header("Finish Overlay")]
     public GameObject finishRoot;
     public TMP_Text finishText;
     public string finishMessage = "FINISHED!";
     public float finishHoldSeconds = 0.8f;
 
-    [Header("Countdown/Finish Ease (NEW)")]
+    [Header("Countdown/Finish Ease")]
     [Tooltip("Ease for fade/scale in/out on Countdown + Finish overlays.")]
     public AnimationCurve countdownEase = AnimationCurve.EaseInOut(0, 0, 1, 1);
     public float countdownScaleMin = 0.75f;
     public float countdownScaleMax = 1.15f;
 
-    [Header("Countdown/Finish Text Size (NEW)")]
+    [Header("Countdown/Finish Text Size")]
     [Tooltip("If > 1, countdown text becomes bigger during 3-2-1-START (then restored).")]
     public float countdownFontSizeMultiplier = 3.0f;
 
@@ -120,6 +119,9 @@ public class GalleryGame : MonoBehaviour
     [Tooltip("Optional cancel action. Clears Box B first, then clears cursor.")]
     public InputActionReference cancelAction;
 
+    [Tooltip("Optional action to skip the result wait and return immediately. You can bind this to E.")]
+    public InputActionReference returnEarlyAction;
+
     [Tooltip("Delay between left/right card navigation steps.")]
     public float navigationRepeatDelay = 0.16f;
 
@@ -134,6 +136,32 @@ public class GalleryGame : MonoBehaviour
 
     [Tooltip("Approximate visible card count per page when syncing scroller.")]
     public int cardsPerPage = 5;
+
+    [Header("Timer")]
+    public TMP_Text timerText;
+
+    [Header("Completion Panel")]
+    public GameObject completionPanel;
+    public TMP_Text completionTimeText;
+
+    [Header("Stars")]
+    public Image[] stars;
+    public Sprite filledStar;
+    public Sprite emptyStar;
+
+    [Header("Minigame Save Result")]
+    [Tooltip("Unique key used by MinigameScoreManager for this minigame.")]
+    public string minigameScoreKey = "GALLERY_GAME";
+
+    [Tooltip("If true, save the minigame stars/time result into the current save data state manager.")]
+    public bool saveMinigameResult = true;
+
+    [Header("Results Return Flow")]
+    [Tooltip("How many seconds to wait on the completion panel before auto-returning.")]
+    public float resultsAutoReturnSeconds = 20f;
+
+    [Tooltip("Keyboard fallback key for skipping the results wait.")]
+    public Key skipResultsKey = Key.E;
 
     public event Action OnFinished;
 
@@ -156,10 +184,13 @@ public class GalleryGame : MonoBehaviour
     private bool finished = false;
     private bool isSwapping = false;
     private bool inputLocked = false;
+    private bool showingResults = false;
 
     private SortKey _runtimeSortKey;
-
     private float _nextNavTime = 0f;
+
+    private float currentTime = 0f;
+    private bool timerRunning = false;
 
     PortraitCard ResolvePrefab()
     {
@@ -229,13 +260,21 @@ public class GalleryGame : MonoBehaviour
         if (winRoot) winRoot.SetActive(false);
         if (countdownRoot) countdownRoot.SetActive(false);
         if (finishRoot) finishRoot.SetActive(false);
+        if (completionPanel) completionPanel.SetActive(false);
+
+        currentTime = 0f;
+        timerRunning = false;
+        UpdateTimerUI();
 
         InitRound();
 
         if (enableStartCountdownGate)
             StartCoroutine(StartCountdownGateRoutine());
         else
+        {
             SetInputLocked(false);
+            StartTimer();
+        }
     }
 
     private void EnableActions(bool enable)
@@ -263,10 +302,25 @@ public class GalleryGame : MonoBehaviour
             if (enable) cancelAction.action.Enable();
             else cancelAction.action.Disable();
         }
+
+        if (returnEarlyAction != null && returnEarlyAction.action != null)
+        {
+            if (enable) returnEarlyAction.action.Enable();
+            else returnEarlyAction.action.Disable();
+        }
     }
 
     void Update()
     {
+        if (timerRunning)
+        {
+            currentTime += Time.deltaTime;
+            UpdateTimerUI();
+        }
+
+        if (showingResults)
+            return;
+
         HandleControllerInput();
     }
 
@@ -274,6 +328,7 @@ public class GalleryGame : MonoBehaviour
     {
         finished = false;
         isSwapping = false;
+        showingResults = false;
 
         if (set == null || set.portraits == null)
         {
@@ -825,6 +880,7 @@ public class GalleryGame : MonoBehaviour
         if (finished) return;
         finished = true;
 
+        StopTimer();
         RefreshUI();
 
         if (switchButton) switchButton.interactable = false;
@@ -863,26 +919,96 @@ public class GalleryGame : MonoBehaviour
                 ObjectiveManager.Instance.CompleteCurrentObjective();
         }
 
-        yield return new WaitForSeconds(Mathf.Max(0f, winHoldSeconds));
+        if (winRoot)
+            yield return new WaitForSeconds(Mathf.Max(0f, winHoldSeconds));
 
         if (finishRoot != null && finishText != null)
             yield return StartCoroutine(FinishOverlayRoutine());
 
+        yield return StartCoroutine(ShowCompletionPanelAndWaitRoutine());
+    }
+
+    private IEnumerator ShowCompletionPanelAndWaitRoutine()
+    {
+        showingResults = true;
+
+        if (completionPanel != null)
+        {
+            completionPanel.SetActive(true);
+            ForceEnableTree(completionPanel);
+        }
+
+        int minutes = Mathf.FloorToInt(currentTime / 60f);
+        int seconds = Mathf.FloorToInt(currentTime % 60f);
+
+        if (completionTimeText != null)
+            completionTimeText.text = $"Completion Time: {minutes:00}:{seconds:00}";
+
+        int starCount = CalculateStars(currentTime);
+
+        // ✅ NEW: save minigame result before returning
+        RecordMinigameResult(starCount, currentTime);
+
+        yield return StartCoroutine(AnimateStars(starCount));
+
+        float timer = 0f;
+        float waitDuration = Mathf.Max(0f, resultsAutoReturnSeconds);
+
+        while (timer < waitDuration)
+        {
+            if (WasReturnEarlyPressed())
+                break;
+
+            timer += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        ReturnToMainScene();
+    }
+
+    private void RecordMinigameResult(int starCount, float timeSeconds)
+    {
+        if (!saveMinigameResult) return;
+        if (string.IsNullOrWhiteSpace(minigameScoreKey)) return;
+
+        var mgr = MinigameScoreManager.EnsureInstance();
+        if (mgr == null) return;
+
+        mgr.RecordResult(minigameScoreKey, starCount, Mathf.Max(0f, timeSeconds));
+    }
+
+    private bool WasReturnEarlyPressed()
+    {
+        if (returnEarlyAction != null && returnEarlyAction.action != null && returnEarlyAction.action.WasPressedThisFrame())
+            return true;
+
+        if (Keyboard.current != null)
+        {
+            var keyControl = Keyboard.current[skipResultsKey];
+            if (keyControl != null && keyControl.wasPressedThisFrame)
+                return true;
+        }
+
+        return false;
+    }
+
+    private void ReturnToMainScene()
+    {
         if (HubMinigameReturnContext.hasData && !string.IsNullOrWhiteSpace(HubMinigameReturnContext.returnSceneName))
         {
             HubMinigameReturnContext.ReturnToWorld();
-            yield break;
+            return;
         }
         else if (MinigameReturnContext.hasData && !string.IsNullOrWhiteSpace(MinigameReturnContext.returnSceneName))
         {
             MinigameReturnContext.ReturnToWorld();
+            return;
         }
-        else
-        {
-            Debug.LogWarning("[GalleryGame] No return context set. Story uses MinigameReturnContext; Hub menu uses HubMinigameReturnContext.");
-            if (hintText) hintText.text = "No return context set. Enter minigame via hub menu or story trigger.";
-            SetInputLocked(false);
-        }
+
+        Debug.LogWarning("[GalleryGame] No return context set. Story uses MinigameReturnContext; Hub menu uses HubMinigameReturnContext.");
+        if (hintText) hintText.text = "No return context set. Enter minigame via hub menu or story trigger.";
+        SetInputLocked(false);
+        showingResults = false;
     }
 
     private void SetInputLocked(bool locked)
@@ -898,6 +1024,7 @@ public class GalleryGame : MonoBehaviour
         if (countdownRoot == null || countdownText == null)
         {
             SetInputLocked(false);
+            StartTimer();
             yield break;
         }
 
@@ -940,6 +1067,7 @@ public class GalleryGame : MonoBehaviour
 
         countdownRoot.SetActive(false);
         SetInputLocked(false);
+        StartTimer();
     }
 
     private IEnumerator FinishOverlayRoutine()
@@ -1013,6 +1141,68 @@ public class GalleryGame : MonoBehaviour
 
         if (cg != null) cg.alpha = a1;
         if (rt != null) rt.localScale = baseScale * s1;
+    }
+
+    private void StartTimer()
+    {
+        currentTime = 0f;
+        timerRunning = true;
+        UpdateTimerUI();
+    }
+
+    private void StopTimer()
+    {
+        timerRunning = false;
+        UpdateTimerUI();
+    }
+
+    private void UpdateTimerUI()
+    {
+        if (timerText == null) return;
+
+        int minutes = Mathf.FloorToInt(currentTime / 60f);
+        int seconds = Mathf.FloorToInt(currentTime % 60f);
+        timerText.text = $"{minutes:00}:{seconds:00}";
+    }
+
+    private int CalculateStars(float time)
+    {
+        if (time <= 30f) return 3;     // 0:00 to 0:30
+        if (time <= 60f) return 2;     // 0:31 to 1:00
+        if (time <= 120f) return 1;    // 1:01 to 2:00
+        return 0;                      // above 2:00
+    }
+
+    private IEnumerator AnimateStars(int starCount)
+    {
+        if (stars == null || stars.Length == 0) yield break;
+
+        for (int i = 0; i < stars.Length; i++)
+        {
+            if (stars[i] == null) continue;
+
+            if (i < starCount)
+                stars[i].sprite = filledStar;
+            else
+                stars[i].sprite = emptyStar;
+
+            stars[i].transform.localScale = Vector3.zero;
+
+            float t = 0f;
+            float duration = 0.25f;
+
+            while (t < duration)
+            {
+                t += Time.unscaledDeltaTime;
+                float scale = Mathf.Lerp(0f, 1f, t / duration);
+                stars[i].transform.localScale = Vector3.one * scale;
+                yield return null;
+            }
+
+            stars[i].transform.localScale = Vector3.one;
+
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
     }
 
     static double ToBytes(float value, FileSizeUnit unit)

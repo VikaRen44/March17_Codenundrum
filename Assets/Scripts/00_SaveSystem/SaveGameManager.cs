@@ -283,6 +283,10 @@ public class SaveGameManager : MonoBehaviour
         EnsureHostTransform();
         EnsureStoryFlagsExists();
 
+        // ✅ ensure score managers exist before export
+        AssessmentScoreManager.EnsureInstance();
+        MinigameScoreManager.EnsureInstance();
+
         var data = new SaveData
         {
             playerName = GetPlayerName(),
@@ -316,6 +320,11 @@ public class SaveGameManager : MonoBehaviour
             data.assessmentScorePayloadJson = AssessmentScoreManager.Instance.ExportSaveStateJson();
         else
             data.assessmentScorePayloadJson = "";
+
+        if (MinigameScoreManager.Instance != null)
+            data.minigameScorePayloadJson = MinigameScoreManager.Instance.ExportSaveStateJson();
+        else
+            data.minigameScorePayloadJson = "";
 
         // ✅ NEW: save story route
         if (StoryFlags.instance != null)
@@ -380,6 +389,10 @@ public class SaveGameManager : MonoBehaviour
         // ✅ NEW: ensure StoryFlags exists before anything in loaded scene tries to use it
         EnsureStoryFlagsExists();
 
+        // ✅ ensure score managers exist before import
+        AssessmentScoreManager.EnsureInstance();
+        MinigameScoreManager.EnsureInstance();
+
         // ✅ NEW: restore saved route
         if (StoryFlags.instance != null)
         {
@@ -418,6 +431,9 @@ public class SaveGameManager : MonoBehaviour
 
         if (AssessmentScoreManager.Instance != null)
             AssessmentScoreManager.Instance.ImportSaveStateJson(data.assessmentScorePayloadJson);
+
+        if (MinigameScoreManager.Instance != null)
+            MinigameScoreManager.Instance.ImportSaveStateJson(data.minigameScorePayloadJson);
 
         EnsurePlayerTransform();
         EnsureHostTransform();
